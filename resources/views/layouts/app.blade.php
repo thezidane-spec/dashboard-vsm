@@ -261,6 +261,12 @@
                     <i class="bi bi-plus-circle-fill"></i>
                     <span>Tambah Proyek Baru</span>
                 </a>
+                @if((auth()->user()->role ?? '') === 'admin')
+                    <a href="{{ route('database-backup.index') }}" class="nav-link-custom {{ request()->routeIs('database-backup.*') ? 'active' : '' }}">
+                        <i class="bi bi-database-fill-down"></i>
+                        <span>Backup Database</span>
+                    </a>
+                @endif
             @endif
         </div>
 

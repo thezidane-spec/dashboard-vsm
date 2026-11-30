@@ -6,6 +6,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\MaterialController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\PdcaController;
+use App\Http\Controllers\DatabaseBackupController;
 
 // Route Login & Logout
 Route::get('/login', [AuthController::class, 'showLoginForm'])->name('login');
@@ -19,6 +20,9 @@ Route::middleware(['auth'])->group(function () {
     // Fitur CRUD Proyek
     Route::get('/projects/create', [DashboardController::class, 'create'])->name('projects.create');
     Route::post('/projects', [DashboardController::class, 'store'])->name('projects.store');
+    Route::get('/database-backup', [DatabaseBackupController::class, 'index'])->name('database-backup.index');
+    Route::get('/database-backup/export', [DatabaseBackupController::class, 'export'])->name('database-backup.export');
+    Route::post('/database-backup/import', [DatabaseBackupController::class, 'import'])->name('database-backup.import');
     Route::get('/projects/{project}/edit', [DashboardController::class, 'edit'])->name('projects.edit');
     Route::put('/projects/{project}', [DashboardController::class, 'update'])->name('projects.update');
     Route::delete('/projects/{project}', [DashboardController::class, 'destroy'])->name('projects.destroy');
