@@ -345,7 +345,7 @@
                                 'Master Schedule'    => 'task_master_schedule',
                                 'Break Schedule'     => 'task_breakdown_schedule',
                                 'PR Raw Material'     => 'task_pr',
-                                'PR Purchase Part'    => 'task_vendor',
+                                'PR Purchase Part (Accessories)' => 'task_vendor',
                                 'Surat Jalan'        => 'task_surat_jalan',
                                 'PR Painting'         => 'task_progress_report',
                                 'Berita Acara'       => 'task_berita_acara',

@@ -1096,7 +1096,7 @@ class Project extends Model
         'task_master_schedule'    => ['name' => 'Master Schedule',        'desc' => 'Penyusunan jadwal induk proyek.'],
         'task_breakdown_schedule' => ['name' => 'Break Schedule',         'desc' => 'Rincian jadwal kerja harian/mingguan.'],
         'task_pr'                 => ['name' => 'PR Raw Material',        'desc' => 'Purchase Requisition untuk raw material.'],
-        'task_vendor'             => ['name' => 'PR Purchase Part',       'desc' => 'Purchase Requisition untuk purchase part.'],
+        'task_vendor'             => ['name' => 'PR Purchase Part (Accessories)', 'desc' => 'Purchase Requisition untuk purchase part.'],
         'task_surat_jalan'        => ['name' => 'Surat Jalan',            'desc' => 'Dokumen pengiriman barang/material.'],
         'task_progress_report'    => ['name' => 'PR Painting',            'desc' => 'Purchase Requisition untuk material painting.'],
         'task_berita_acara'       => ['name' => 'Berita Acara',           'desc' => 'Berita acara serah terima/pemeriksaan.'],
