@@ -128,11 +128,11 @@
             <div class="pdca-body col-fill">
                 <div class="mb-2 fw-bold">Total proyek: {{ $total }}</div>
                 <div class="stat-grid">
-                    <div class="stat-box" style="background:#059669"><b data-count="{{ $statusCounts['ON_TRACK'] }}">{{ $statusCounts['ON_TRACK'] }}</b>On Track</div>
                     <div class="stat-box" style="background:#1e3a8a"><b data-count="{{ $statusCounts['LEADING'] }}">{{ $statusCounts['LEADING'] }}</b>Leading</div>
                     <div class="stat-box" style="background:#d97706"><b data-count="{{ $statusCounts['AT_RISK'] }}">{{ $statusCounts['AT_RISK'] }}</b>At Risk</div>
                     <div class="stat-box {{ $statusCounts['DELAYED'] > 0 ? 'alert-pulse' : '' }}" style="background:#dc2626"><b data-count="{{ $statusCounts['DELAYED'] }}">{{ $statusCounts['DELAYED'] }}</b>Delayed</div>
-                    <div class="stat-box" style="background:#ea580c"><b data-count="{{ $statusCounts['CLOSED_LATE'] }}">{{ $statusCounts['CLOSED_LATE'] }}</b>Close Terlambat</div>
+                    <div class="stat-box" style="background:#059669"><b data-count="{{ $statusCounts['ON_TRACK'] }}">{{ $statusCounts['ON_TRACK'] }}</b>Closed On Time</div>
+                    <div class="stat-box" style="background:#ea580c"><b data-count="{{ $statusCounts['CLOSED_LATE'] }}">{{ $statusCounts['CLOSED_LATE'] }}</b>Closed Delayed</div>
                 </div>
             </div>
         </div>

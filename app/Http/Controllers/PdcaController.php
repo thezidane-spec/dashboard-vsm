@@ -67,11 +67,12 @@ class PdcaController extends Controller
         $weeks = [1 => 0, 2 => 0, 3 => 0, 4 => 0];
         $dueList = [];
         foreach ($projects as $p) {
-            if (!$p->due_date) { continue; }
-            $days = (int) round(($p->due_date->copy()->startOfDay()->getTimestamp() - $today->getTimestamp()) / 86400);
+            $dueDate = $p->effective_due_date;
+            if (!$dueDate) { continue; }
+            $days = (int) round(($dueDate->copy()->startOfDay()->getTimestamp() - $today->getTimestamp()) / 86400);
             if ($days >= 0 && $days < 28) {
                 $weeks[(int) floor($days / 7) + 1]++;
-                $dueList[] = ['code' => $p->project_code, 'name' => $p->project_name, 'due' => $p->due_date->format('d/m'), 'days' => $days, 'actual' => (int) $p->actual_progress];
+                $dueList[] = ['code' => $p->project_code, 'name' => $p->project_name, 'due' => $dueDate->format('d/m'), 'days' => $days, 'actual' => (int) $p->actual_progress];
             }
         }
         usort($dueList, fn($a, $b) => $a['days'] <=> $b['days']);
@@ -79,10 +80,11 @@ class PdcaController extends Controller
         // 3b. Proyek yang SUDAH melewati due date dan belum selesai (actual < 100%), terlambat terlama dulu
         $pastDue = [];
         foreach ($projects as $p) {
-            if (!$p->due_date || (int) $p->actual_progress >= 100) { continue; }
-            $late = (int) round(($today->getTimestamp() - $p->due_date->copy()->startOfDay()->getTimestamp()) / 86400);
+            $dueDate = $p->effective_due_date;
+            if (!$dueDate || (int) $p->actual_progress >= 100) { continue; }
+            $late = (int) round(($today->getTimestamp() - $dueDate->copy()->startOfDay()->getTimestamp()) / 86400);
             if ($late > 0) {
-                $pastDue[] = ['code' => $p->project_code, 'name' => $p->project_name, 'due' => $p->due_date->format('d/m/Y'), 'late' => $late, 'actual' => (int) $p->actual_progress];
+                $pastDue[] = ['code' => $p->project_code, 'name' => $p->project_name, 'due' => $dueDate->format('d/m/Y'), 'late' => $late, 'actual' => (int) $p->actual_progress];
             }
         }
         usort($pastDue, fn($a, $b) => $b['late'] <=> $a['late']);

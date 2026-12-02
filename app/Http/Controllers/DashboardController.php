@@ -100,13 +100,14 @@ class DashboardController extends Controller
             'due_date'         => 'required|date',
             'contract_review'  => 'nullable|date',
             'start_production' => 'nullable|date',
-            'delivery_date'    => 'nullable|date',
             'quantity'         => 'required|integer|min:1',
             'fabricator'       => 'nullable|string',
             'note'             => 'nullable|string',
         ]);
 
-        Project::create(array_merge($request->all(), $validated));
+        $projectData = array_merge($request->all(), $validated);
+        unset($projectData['due_date_revision'], $projectData['delivery_date']);
+        Project::create($projectData);
 
         return redirect()->route('dashboard')->with('success', 'Proyek baru berhasil ditambahkan!');
     }
@@ -278,9 +279,9 @@ class DashboardController extends Controller
                 'project_name'     => 'required',
                 'customer'         => 'required',
                 'due_date'         => 'required|date',
+                'due_date_revision' => 'nullable|date',
                 'contract_review'  => 'nullable|date',
                 'start_production' => 'nullable|date',
-                'delivery_date'    => 'nullable|date',
                 'quantity'         => 'required|integer|min:1',
                 'fabricator'       => 'nullable|string',
                 'note'             => 'nullable|string',

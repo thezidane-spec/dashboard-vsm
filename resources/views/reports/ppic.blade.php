@@ -84,12 +84,6 @@
             </div>
         </div>
         <div class="col-6 col-md">
-            <div class="report-kpi border-start border-4 border-success">
-                <small class="text-success">On Track</small>
-                <h3>{{ $summary['on_track'] }}</h3>
-            </div>
-        </div>
-        <div class="col-6 col-md">
             <div class="report-kpi border-start border-4" style="border-color: #1e3a8a !important;">
                 <small style="color: #1e3a8a;">Leading</small>
                 <h3>{{ $summary['leading'] }}</h3>
@@ -108,8 +102,14 @@
             </div>
         </div>
         <div class="col-6 col-md">
+            <div class="report-kpi border-start border-4 border-success">
+                <small class="text-success">Closed On Time</small>
+                <h3>{{ $summary['on_track'] }}</h3>
+            </div>
+        </div>
+        <div class="col-6 col-md">
             <div class="report-kpi border-start border-4" style="border-color:#ea580c !important;">
-                <small style="color:#ea580c;">Close Terlambat</small>
+                <small style="color:#ea580c;">Closed Delayed</small>
                 <h3>{{ $summary['closed_late'] }}</h3>
             </div>
         </div>
@@ -165,7 +165,7 @@
                 <thead>
                     <tr>
                         <th rowspan="3">No</th>
-                        <th rowspan="3">Kode Proyek</th>
+                        <th rowspan="3">Project Number</th>
                         <th rowspan="3" class="report-name">Nama Proyek</th>
                         <th rowspan="3">Customer</th>
                         <th rowspan="3">Contract<br>Review</th>
@@ -173,7 +173,7 @@
                         <th rowspan="3">Time Consumption<br>(Day)</th>
                         <th rowspan="3">Time Consumption<br>(Hour)</th>
                         <th rowspan="3">Qty</th>
-                        <th rowspan="3">Fabricator</th>
+                        <th rowspan="3">Entity</th>
                         <th colspan="{{ count($prepDivisions) + 1 }}" class="group-prep">Preparation ({{ array_sum(array_column($prepDivisions, 'weight')) }}%)</th>
                         <th colspan="{{ count($productionTasks) + 1 }}" class="group-prod">Production ({{ array_sum(array_column($productionTasks, 'weight')) }}%)</th>
                         <th colspan="{{ count($qcTasks) + 1 }}" class="group-qc">Finish Process ({{ array_sum(\App\Models\Project::$qcTasks) }}%)</th>

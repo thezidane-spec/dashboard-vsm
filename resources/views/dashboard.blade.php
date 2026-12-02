@@ -80,6 +80,40 @@
     .status-badge-at-risk { background: #fef3c7; color: #92400e; border: 1.5px solid #fde68a; }
     .status-badge-delayed { background: #fee2e2; color: #991b1b; border: 1.5px solid #fca5a5; }
     .print-only-header { display: none; }
+    .late-alert-project { border-bottom: 1px solid #f5c2c7; padding: 10px 0; }
+    .late-alert-project:last-child { border-bottom: 0; padding-bottom: 0; }
+    .late-alert-project-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+    .late-alert-project-title { min-width: 0; }
+    .late-alert-departments { list-style: none; padding: 0; margin: 8px 0 0; }
+    .late-alert-departments li { padding: 3px 0; }
+    .late-alert-scroll {
+        max-height: 260px;
+        overflow-y: auto;
+        margin-right: -1rem;
+        padding-right: 1rem;
+        scrollbar-color: #dc3545 #f8d7da;
+        scrollbar-width: thin;
+    }
+    .late-alert-scroll::-webkit-scrollbar { width: 14px; }
+    .late-alert-scroll::-webkit-scrollbar-track { background: #f8d7da; border-radius: 8px; }
+    .late-alert-scroll::-webkit-scrollbar-thumb { background: #dc3545; border: 3px solid #f8d7da; border-radius: 8px; }
+    .late-alert-scroll::-webkit-scrollbar-thumb:hover { background: #b02a37; }
+    .late-alert-scroll::-webkit-scrollbar-button { display: block; height: 14px; background-color: #dc3545; }
+    .late-alert-scroll::-webkit-scrollbar-button:vertical:decrement {
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23fff' d='M3 10l5-5 5 5z'/%3E%3C/svg%3E");
+        background-repeat: no-repeat;
+        background-position: center;
+        background-size: 10px;
+    }
+    .late-alert-scroll::-webkit-scrollbar-button:vertical:increment {
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23fff' d='M3 6l5 5 5-5z'/%3E%3C/svg%3E");
+        background-repeat: no-repeat;
+        background-position: center;
+        background-size: 10px;
+    }
+    .late-alert-toggle { flex: 0 0 auto; }
+    .late-alert-toggle[aria-expanded="true"] .bi-chevron-down { transform: rotate(180deg); }
+    .late-alert-toggle .bi-chevron-down { transition: transform .2s ease; }
 
     @media print {
         .print-only-header {
@@ -107,30 +141,52 @@
     <!-- NOTIFIKASI KETERLAMBATAN DIVISI -->
     @if(count($lateAlerts) > 0)
     <div class="alert alert-danger border-danger-subtle shadow-sm mb-4 no-print" role="alert">
-        <div class="d-flex align-items-center justify-content-between" style="cursor: pointer;" data-bs-toggle="collapse" data-bs-target="#lateAlertsBody" aria-expanded="true">
+        <div class="d-flex align-items-center justify-content-between gap-3">
             <div class="d-flex align-items-center gap-2">
                 <i class="bi bi-exclamation-triangle-fill fs-5"></i>
-                <strong>{{ count($lateAlerts) }} Proyek Memiliki Divisi yang Terlambat</strong>
+                <strong>Project yang Terlambat ({{ count($lateAlerts) }})</strong>
             </div>
-            <i class="bi bi-chevron-down"></i>
+            <button type="button" class="btn btn-sm btn-outline-danger late-alert-toggle"
+                    data-bs-toggle="collapse" data-bs-target="#lateAlertsBody"
+                    aria-expanded="true" aria-controls="lateAlertsBody" title="Tampilkan/sembunyikan daftar proyek">
+                <i class="bi bi-chevron-down"></i>
+            </button>
         </div>
         <div class="collapse show mt-3" id="lateAlertsBody">
-            <ul class="list-unstyled m-0" style="max-height: 260px; overflow-y: auto;">
+            <ol class="list-unstyled m-0 late-alert-scroll">
                 @foreach($lateAlerts as $alert)
-                <li class="mb-2 pb-2 {{ !$loop->last ? 'border-bottom border-danger-subtle' : '' }}">
-                    <a href="{{ route('projects.edit', $alert['project_id']) }}" class="fw-bold text-danger text-decoration-none">
-                        {{ $alert['project_code'] }} — {{ $alert['project_name'] }}
-                    </a>
-                    <div class="d-flex flex-wrap gap-2 mt-1">
-                        @foreach($alert['departments'] as $dept)
-                        <span class="badge bg-danger-subtle text-danger border border-danger">
-                            {{ $dept['department_label'] }} terlambat {{ $dept['days_late'] }} hari (progress {{ $dept['progress'] }}%)
-                        </span>
-                        @endforeach
+                @php $detailsId = 'lateProjectDetails-' . $loop->index; @endphp
+                <li class="late-alert-project">
+                    <div class="late-alert-project-header">
+                        <a href="{{ route('projects.edit', $alert['project_id']) }}" class="late-alert-project-title fw-bold text-danger text-decoration-none">
+                            {{ $loop->iteration }}. {{ $alert['project_code'] }} — {{ $alert['project_name'] }}
+                        </a>
+                        <button type="button" class="btn btn-sm btn-outline-danger late-alert-toggle"
+                                data-bs-toggle="collapse" data-bs-target="#{{ $detailsId }}"
+                                aria-expanded="true" aria-controls="{{ $detailsId }}" title="Tampilkan/sembunyikan keterangan">
+                            <i class="bi bi-chevron-down"></i>
+                        </button>
+                    </div>
+                    <div class="collapse show" id="{{ $detailsId }}">
+                        <ul class="late-alert-departments">
+                            @foreach($alert['departments'] as $dept)
+                            <li>
+                                @if(($dept['status'] ?? 'late') === 'no_due_date')
+                                    <span class="badge bg-danger-subtle text-danger border border-danger">
+                                        {{ $dept['department_label'] }} (progress {{ $dept['progress'] }}%)
+                                    </span>
+                                @else
+                                    <span class="badge bg-danger-subtle text-danger border border-danger">
+                                        {{ $dept['department_label'] }} terlambat {{ $dept['days_late'] }} hari (progress {{ $dept['progress'] }}%)
+                                    </span>
+                                @endif
+                            </li>
+                            @endforeach
+                        </ul>
                     </div>
                 </li>
                 @endforeach
-            </ul>
+            </ol>
         </div>
     </div>
     @endif
@@ -141,12 +197,6 @@
             <div class="card border-0 shadow-sm rounded-3 p-3 text-center bg-white border-start border-4 border-dark">
                 <small class="text-muted fw-bold text-uppercase d-block mb-1" style="font-size: 0.75rem;">TOTAL PROJECT</small>
                 <h2 class="fw-extrabold m-0 text-dark">{{ $kpi['total'] }}</h2>
-            </div>
-        </div>
-        <div class="col">
-            <div class="card border-0 shadow-sm rounded-3 p-3 text-center bg-white border-start border-4 border-success">
-                <small class="text-success fw-bold text-uppercase d-block mb-1" style="font-size: 0.75rem;">ON TRACK</small>
-                <h2 class="fw-extrabold m-0 text-success">{{ $kpi['on_track'] }}</h2>
             </div>
         </div>
         <div class="col">
@@ -168,8 +218,14 @@
             </div>
         </div>
         <div class="col">
+            <div class="card border-0 shadow-sm rounded-3 p-3 text-center bg-white border-start border-4 border-success">
+                <small class="text-success fw-bold text-uppercase d-block mb-1" style="font-size: 0.75rem;">CLOSED ON TIME</small>
+                <h2 class="fw-extrabold m-0 text-success">{{ $kpi['on_track'] }}</h2>
+            </div>
+        </div>
+        <div class="col">
             <div class="card border-0 shadow-sm rounded-3 p-3 text-center bg-white border-start border-4" style="border-color:#ea580c !important;">
-                <small class="fw-bold text-uppercase d-block mb-1" style="font-size: 0.75rem; color:#ea580c;">CLOSE TERLAMBAT</small>
+                <small class="fw-bold text-uppercase d-block mb-1" style="font-size: 0.75rem; color:#ea580c;">CLOSED DELAYED</small>
                 <h2 class="fw-extrabold m-0" style="color:#ea580c;">{{ $kpi['closed_late'] }}</h2>
             </div>
         </div>
@@ -190,7 +246,7 @@
             <div class="col-md-4">
                 <div class="input-group">
                     <span class="input-group-text bg-light border-end-0"><i class="bi bi-search"></i></span>
-                    <input type="text" name="search" class="form-control bg-light border-start-0" placeholder="Ketik kode/nama proyek..." value="{{ request('search') }}">
+                    <input type="text" name="search" class="form-control bg-light border-start-0" placeholder="Ketik nomor/nama proyek..." value="{{ request('search') }}">
                 </div>
             </div>
             <div class="col-md-3">
@@ -204,11 +260,11 @@
             <div class="col-md-3">
                 <select name="status" class="form-select bg-light">
                     <option value="">-- Semua Status --</option>
-                    <option value="ON_TRACK" {{ request('status') == 'ON_TRACK' ? 'selected' : '' }}>ON TRACK</option>
                     <option value="LEADING" {{ request('status') == 'LEADING' ? 'selected' : '' }}>LEADING</option>
                     <option value="AT_RISK" {{ request('status') == 'AT_RISK' ? 'selected' : '' }}>AT RISK</option>
                     <option value="DELAYED" {{ request('status') == 'DELAYED' ? 'selected' : '' }}>DELAYED</option>
-                    <option value="CLOSED_LATE" {{ request('status') == 'CLOSED_LATE' ? 'selected' : '' }}>CLOSE TERLAMBAT</option>
+                    <option value="ON_TRACK" {{ request('status') == 'ON_TRACK' ? 'selected' : '' }}>CLOSED ON TIME</option>
+                    <option value="CLOSED_LATE" {{ request('status') == 'CLOSED_LATE' ? 'selected' : '' }}>CLOSED DELAYED</option>
                 </select>
             </div>
             <div class="col-md-2">
@@ -234,7 +290,7 @@
         <div class="card border-0 shadow-sm rounded-3 mb-4">
             <div class="card-header bg-success text-white py-3 d-flex justify-content-between align-items-center" style="background-color: var(--mei-green-dark) !important;">
                 <h6 class="fw-bold m-0 text-uppercase">
-                    <i class="bi bi-diagram-3 me-2"></i> MONITORING PROGRESS DIVISI: {{ request('department') === 'qaqc' ? 'QA/QC' : strtoupper(str_replace('_', '/', request('department'))) }}
+                    <i class="bi bi-diagram-3 me-2"></i> MONITORING PROGRESS: {{ request('department') === 'qaqc' ? 'QA/QC' : strtoupper(str_replace('_', '/', request('department'))) }}
                 </h6>
                 <a href="{{ route('dashboard') }}" class="btn btn-sm btn-light fw-bold text-success">
                     <i class="bi bi-x-circle me-1"></i> Lihat Semua Proyek
@@ -384,18 +440,18 @@
                                 @endif
 
                                 <div class="d-flex justify-content-between align-items-center small text-muted border-top pt-2 mt-2">
-                                    <span><i class="bi bi-calendar-event me-1"></i> Target Divisi:</span>
+                                    <span><i class="bi bi-calendar-event me-1"></i> Target:</span>
                                     <strong class="text-dark">{{ $dueDate ? \Carbon\Carbon::parse($dueDate)->format('d M Y') : 'TBD' }}</strong>
                                 </div>
                             </div>
 
                             <div class="mt-3 pt-2">
                                 @if($canEditDept)
-                                    <a href="{{ route('projects.edit', $project->id) }}" class="btn btn-sm btn-outline-success fw-bold w-100">
-                                        <i class="bi bi-pencil-square me-1"></i> Update Progress Divisi
+                                    <a href="{{ route('projects.edit', ['project' => $project->id, 'department' => request('department')]) }}" class="btn btn-sm btn-outline-success fw-bold w-100">
+                                        <i class="bi bi-pencil-square me-1"></i> Update Progress
                                     </a>
                                 @else
-                                    <a href="{{ route('projects.edit', $project->id) }}" class="btn btn-sm btn-outline-secondary fw-bold w-100">
+                                    <a href="{{ route('projects.edit', ['project' => $project->id, 'department' => request('department')]) }}" class="btn btn-sm btn-outline-secondary fw-bold w-100">
                                         <i class="bi bi-eye-fill me-1"></i> Pantau Progress (Read-Only)
                                     </a>
                                 @endif
@@ -405,7 +461,7 @@
                     @empty
                     <div class="col-12 text-center py-5 text-muted">
                         <i class="bi bi-inbox fs-1 d-block mb-2"></i>
-                        Tidak ada data proyek ditemukan untuk divisi ini.
+                        Tidak ada data proyek ditemukan untuk departemen ini.
                     </div>
                     @endforelse
                 </div>
@@ -427,11 +483,11 @@
                     <thead class="table-light text-uppercase fw-bold" style="font-size: 0.75rem;">
                         <tr>
                             <th style="width: 40px;">NO</th>
-                            <th>PROJECT CODE</th>
+                            <th>PROJECT NUMBER</th>
                             <th>PROJECT NAME</th>
                             <th>CUSTOMER</th>
                             <th class="text-center">QTY</th>
-                            <th>FABRICATOR</th>
+                            <th>ENTITY</th>
                             <th>DUE DATE</th>
                             <th>DELIVERY</th>
                             <th class="text-center">PLAN</th>
@@ -450,8 +506,8 @@
                             <td class="fw-bold" data-k="name">{{ $project->project_name }}</td>
                             <td data-k="customer"><span class="badge bg-light text-dark border">{{ $project->customer }}</span></td>
                             <td class="fw-bold text-center" data-k="qty" data-label="Qty">{{ $project->quantity ?? 1 }}</td>
-                            <td data-k="fab" data-label="Fabricator">{{ $project->fabricator ?? '-' }}</td>
-                            <td data-k="due" data-label="Due Date">{{ $project->due_date ? $project->due_date->format('d M Y') : '-' }}</td>
+                            <td data-k="fab" data-label="Entity">{{ $project->fabricator ?? '-' }}</td>
+                            <td data-k="due" data-label="Due Date">{{ $project->effective_due_date ? $project->effective_due_date->format('d M Y') : '-' }}</td>
                             <td data-k="delivery" data-label="Delivery">{{ $project->delivery_date ? $project->delivery_date->format('d M Y') : '-' }}</td>
                             <td class="fw-bold text-center" data-k="plan" data-label="Plan">{{ $project->plan_progress }}%</td>
                             <td class="text-center fw-bold text-success" data-k="actual" data-label="Actual">{{ $project->actual_progress }}%</td>
@@ -460,7 +516,7 @@
                             </td>
                             <td class="text-center" data-k="status">
                                 <span class="badge rounded-pill px-2 py-1 {{ $project->status['color_class'] ?? 'bg-secondary' }}">
-                                    {{ $project->status['label'] ?? 'ON TRACK' }}
+                                    {{ $project->status['label'] ?? 'CLOSED ON TIME' }}
                                 </span>
                             </td>
                             <td class="text-muted small" data-k="note" data-label="Note">{{ $project->note ?? '-' }}</td>

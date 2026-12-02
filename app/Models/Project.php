@@ -15,6 +15,7 @@ class Project extends Model
     // Auto-cast atribut tanggal ke instance Carbon
     protected $casts = [
         'due_date'             => 'date',
+        'due_date_revision'    => 'date',
         'engineering_tasks_disabled' => 'array',
         'tasks_disabled'       => 'array',
         'remarks_problems'     => 'array',
@@ -273,12 +274,17 @@ class Project extends Model
     // Hitung Sisa Waktu Penyelesaian Utama (Dalam Hari)
     public function getDaysRemainingAttribute()
     {
-        if (!$this->due_date) return 0;
+        if (!$this->effective_due_date) return 0;
 
         $today = Carbon::now()->startOfDay();
-        $dueDate = Carbon::parse($this->due_date)->startOfDay();
+        $dueDate = Carbon::parse($this->effective_due_date)->startOfDay();
 
         return (int) $today->diffInDays($dueDate, false);
+    }
+
+    public function getEffectiveDueDateAttribute(): ?Carbon
+    {
+        return $this->due_date_revision ?? $this->due_date;
     }
 
     // Helper Hitung Sisa Waktu Penyelesaian Spesifik Per Departemen (Dalam Hari)
@@ -583,20 +589,32 @@ class Project extends Model
         'ppic'        => 'PPIC',
         'engineering' => 'Engineering',
         'production'  => 'Production',
-        'qc'          => 'Finishing',
+        'qc'          => 'Finish Process',
         'qaqc'        => 'QA/QC',
     ];
 
-    // Cek divisi mana saja di proyek ini yang sudah lewat due date tapi progressnya belum 100%
+    // Cek divisi terlambat dan divisi tanpa due date pada proyek yang tertinggal dari planning.
     public function getLateDepartments()
     {
         $late = [];
+        $showMissingDueDate = $this->gap <= -self::DELAYED_GAP_THRESHOLD;
 
         foreach (self::$departmentList as $deptKey => $deptLabel) {
             $dueDateAttr = "due_date_{$deptKey}";
             $progressAttr = "progress_{$deptKey}";
 
-            if (!$this->$dueDateAttr) continue; // belum ada due date, tidak dicek
+            if (!$this->$dueDateAttr) {
+                if ($showMissingDueDate) {
+                    $late[] = [
+                        'department_key'   => $deptKey,
+                        'department_label' => $deptLabel,
+                        'days_late'        => null,
+                        'progress'         => $this->$progressAttr,
+                        'status'           => 'no_due_date',
+                    ];
+                }
+                continue;
+            }
 
             $daysRemaining = $this->getDepartmentDaysRemaining($deptKey);
             $progress = $this->$progressAttr;
@@ -608,6 +626,7 @@ class Project extends Model
                     'department_label' => $deptLabel,
                     'days_late'        => abs($daysRemaining),
                     'progress'         => $progress,
+                    'status'           => 'late',
                 ];
             }
         }
@@ -813,7 +832,7 @@ class Project extends Model
             'code'       => $this->project_code,
             'name'       => $this->project_name,
             'customer'   => $this->customer,
-            'due'        => $this->due_date ? $this->due_date->format('d/m/Y') : '-',
+            'due'        => $this->effective_due_date ? $this->effective_due_date->format('d/m/Y') : '-',
             'plan'       => $plan,
             'actual'     => $actual,
             'gap'        => $actual - $plan,
@@ -1420,7 +1439,7 @@ class Project extends Model
      */
     public function getPlanProgressAttribute($value)
     {
-        if ($this->contract_review && $this->due_date) {
+        if ($this->contract_review && $this->effective_due_date) {
             return $this->planProgressOn(\App\Support\SCurve::today());
         }
 
@@ -1430,12 +1449,12 @@ class Project extends Model
     // Planning total (%) pada tanggal tertentu (dipakai juga oleh Remarks Problem & S-Curve)
     public function planProgressOn($date): int
     {
-        if (!$this->contract_review || !$this->due_date) {
+        if (!$this->contract_review || !$this->effective_due_date) {
             return (int) ($this->attributes['plan_progress'] ?? 0);
         }
 
         $start = Carbon::parse($this->contract_review)->startOfDay();
-        $due   = Carbon::parse($this->due_date)->startOfDay();
+        $due   = Carbon::parse($this->effective_due_date)->startOfDay();
         $day   = Carbon::parse($date)->startOfDay();
 
         $total = (int) round(($due->getTimestamp() - $start->getTimestamp()) / 86400);
@@ -1457,8 +1476,8 @@ class Project extends Model
     /**
      * Status proyek:
      *   CLOSE            (hijau)  -> sudah ada Tanggal Aktual Selesai & selesai tepat waktu (<= due date)
-     *   CLOSE TERLAMBAT  (jingga) -> sudah ada Tanggal Aktual Selesai tapi LEWAT due date
-     *   ON TRACK         (hijau)  -> progress 100% (belum diberi Tanggal Aktual Selesai) / divisi yang sudah 100%
+     *   CLOSED DELAYED   (jingga) -> sudah ada Tanggal Aktual Selesai tapi LEWAT due date
+     *   CLOSED ON TIME   (hijau)  -> progress 100% / proyek selesai tepat waktu
      *   DELAYED          (merah)  -> belum selesai & sudah lewat due date, ATAU Actual tertinggal 5% atau lebih dari Planning
      *   AT RISK          (kuning) -> Actual tertinggal 1 - 4% dari Planning
      *   LEADING          (biru)   -> Actual sama dengan / di atas Planning
@@ -1477,13 +1496,13 @@ class Project extends Model
         if ($finishedAt) {
             $fin = Carbon::parse($finishedAt)->startOfDay();
             if ($dueDate && $fin->gt(Carbon::parse($dueDate)->startOfDay())) {
-                return $make('CLOSED_LATE', 'CLOSE TERLAMBAT', 'status-badge-closed-late', '#ea580c');
+                return $make('CLOSED_LATE', 'CLOSED DELAYED', 'status-badge-closed-late', '#ea580c');
             }
-            return $make('ON_TRACK', 'CLOSE', 'status-badge-on-track', '#059669');
+            return $make('ON_TRACK', 'CLOSED ON TIME', 'status-badge-on-track', '#059669');
         }
 
         if ($actual >= 100) {
-            return $make('ON_TRACK', 'ON TRACK', 'status-badge-on-track', '#059669');
+            return $make('ON_TRACK', 'CLOSED ON TIME', 'status-badge-on-track', '#059669');
         }
 
         if (!$dueDate) {
@@ -1541,6 +1560,6 @@ class Project extends Model
     // Status proyek (lihat resolveStatus)
     public function getStatusAttribute()
     {
-        return self::resolveStatus((int) $this->actual_progress, $this->due_date, (int) $this->plan_progress, $this->actual_finish_date);
+        return self::resolveStatus((int) $this->actual_progress, $this->effective_due_date, (int) $this->plan_progress, $this->actual_finish_date);
     }
 }

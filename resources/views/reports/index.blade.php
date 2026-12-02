@@ -62,7 +62,7 @@
 <div class="container-fluid p-0">
 
     <p class="text-muted mb-4" style="max-width: 720px;">
-        Rekap progres semua proyek per divisi/tahap. Pilih salah satu kartu di bawah untuk melihat tabel lengkapnya,
+        Rekap progres semua proyek per departemen/tahap. Pilih salah satu kartu di bawah untuk melihat tabel lengkapnya,
         lengkap dengan filter tahun dan periode bulan.
     </p>
 
@@ -72,7 +72,7 @@
         <div class="col-md-6">
             <div class="report-card">
                 <div class="report-card-title"><i class="bi bi-calendar3"></i> PPIC</div>
-                <p class="report-card-desc">Rekap due date, planning, dan actual progress Divisi PPIC di semua proyek.</p>
+                <p class="report-card-desc">Rekap due date, planning, dan actual progress PPIC di semua proyek.</p>
                 <a href="{{ route('reports.show', 'ppic') }}" class="btn btn-report">Lihat Report</a>
             </div>
         </div>
@@ -108,7 +108,7 @@
         <div class="col-md-6">
             <div class="report-card">
                 <div class="report-card-title"><i class="bi bi-graph-up-arrow"></i> S-Curve</div>
-                <p class="report-card-desc">Kurva-S rencana (dari Due Date dan Planning % tiap divisi) vs actual progress per proyek.</p>
+                <p class="report-card-desc">Kurva-S rencana (dari Due Date dan Planning % tiap departemen) vs actual progress per proyek.</p>
                 <form method="GET" action="{{ route('reports.show', 'scurve') }}" class="d-flex gap-2">
                     <select name="project" class="form-select">
                         @forelse($projects as $project)
@@ -126,7 +126,7 @@
         <div class="col-md-6">
             <div class="report-card">
                 <div class="report-card-title"><i class="bi bi-gear-wide-connected"></i> Engineering</div>
-                <p class="report-card-desc">Rekap due date, planning, dan actual progress Divisi Engineering di semua proyek.</p>
+                <p class="report-card-desc">Rekap due date, planning, dan actual progress Engineering di semua proyek.</p>
                 <a href="{{ route('reports.show', 'engineering') }}" class="btn btn-report">Lihat Report</a>
             </div>
         </div>

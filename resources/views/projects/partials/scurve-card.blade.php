@@ -57,7 +57,7 @@
     <canvas id="{{ $canvasId }}"></canvas>
 </div>
 <div class="small text-muted mt-2">
-    Garis rencana disusun dari <strong>Due Date</strong> dan <strong>Planning (%)</strong> tiap divisi (mulai {{ $scFmtDate($sc['start']) }}).
+    Garis rencana disusun dari <strong>Due Date</strong> dan <strong>Planning (%)</strong> tiap departemen (mulai {{ $scFmtDate($sc['start']) }}).
     Garis aktual bisa selesai sebelum due date atau melewatinya jika terlambat, dan tidak pernah turun
     (kalau persen diturunkan, tanggal-tanggal sebelumnya mengikuti nilai tertinggi yang sekarang).
     Segitiga oranye menandai <strong>Remark Problem</strong>.
@@ -94,12 +94,12 @@
 @endif
 
 <details class="mt-3">
-    <summary class="text-success fw-bold" style="cursor: pointer;">Target per divisi yang dipakai untuk kurva rencana</summary>
+    <summary class="text-success fw-bold" style="cursor: pointer;">Target per departemen yang dipakai untuk kurva rencana</summary>
     <div class="table-responsive mt-2">
         <table class="table table-sm table-bordered align-middle mb-0" style="font-size: 0.82rem;">
             <thead class="table-light">
                 <tr>
-                    <th>Divisi</th>
+                    <th>Departemen</th>
                     <th class="text-center">Bobot</th>
                     <th class="text-center">Due Date</th>
                     <th class="text-center">Planning (%)</th>

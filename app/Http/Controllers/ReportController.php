@@ -190,14 +190,20 @@ class ReportController extends Controller
         abort_unless(array_key_exists($key, self::$reportKeys), 404);
         $meta = self::$reportKeys[$key];
 
-        // Kolom "Due Date" dipakai untuk filter tahun/bulan: divisi/tahap masing-masing,
-        // KECUALI tabel master PPIC yang memakai due date UTAMA proyek (selalu terisi).
-        $dueAttr = in_array($meta['mode'], ['master', 'remarks', 'scurve'], true) ? 'due_date' : "due_date_{$key}";
+        // Report tingkat proyek memakai due date revisi jika ada; report divisi memakai tenggat divisinya.
+        $usesProjectDueDate = in_array($meta['mode'], ['master', 'remarks', 'scurve'], true);
+        $dueAttr = $usesProjectDueDate ? 'due_date' : "due_date_{$key}";
+        $projectDueExpression = 'COALESCE(due_date_revision, due_date)';
 
-        $availableYears = Project::whereNotNull($dueAttr)
-            ->selectRaw("DISTINCT YEAR($dueAttr) as y")
-            ->pluck('y')
-            ->map(fn ($y) => (int) $y);
+        $yearsQuery = Project::query();
+        if ($usesProjectDueDate) {
+            $yearsQuery->whereRaw("{$projectDueExpression} IS NOT NULL")
+                ->selectRaw("DISTINCT YEAR({$projectDueExpression}) as y");
+        } else {
+            $yearsQuery->whereNotNull($dueAttr)
+                ->selectRaw("DISTINCT YEAR({$dueAttr}) as y");
+        }
+        $availableYears = $yearsQuery->pluck('y')->map(fn ($y) => (int) $y);
 
         $currentYear = (int) now()->format('Y');
         if (!$availableYears->contains($currentYear)) {
@@ -211,12 +217,22 @@ class ReportController extends Controller
 
         $query = Project::query();
         if (!$showAllYears) {
-            $query->whereNotNull($dueAttr)->whereYear($dueAttr, $year);
-            if ($month) {
-                $query->whereMonth($dueAttr, $month);
+            if ($usesProjectDueDate) {
+                $query->whereRaw("{$projectDueExpression} IS NOT NULL")
+                    ->whereYear(\Illuminate\Support\Facades\DB::raw($projectDueExpression), $year);
+                if ($month) {
+                    $query->whereMonth(\Illuminate\Support\Facades\DB::raw($projectDueExpression), $month);
+                }
+            } else {
+                $query->whereNotNull($dueAttr)->whereYear($dueAttr, $year);
+                if ($month) {
+                    $query->whereMonth($dueAttr, $month);
+                }
             }
         }
-        $projects = $query->orderBy($dueAttr)->orderBy('project_name')->get();
+        $projects = $usesProjectDueDate
+            ? $query->orderByRaw("{$projectDueExpression} ASC")->orderBy('project_name')->get()
+            : $query->orderBy($dueAttr)->orderBy('project_name')->get();
 
         $filters = [
             'availableYears' => $availableYears,
@@ -331,7 +347,7 @@ class ReportController extends Controller
                 'id'           => $project->id,
                 'code'         => $project->project_code,
                 'name'         => $project->project_name,
-                'due'          => $project->due_date ? $project->due_date->format('d/m/Y') : '-',
+                'due'          => $project->effective_due_date ? $project->effective_due_date->format('d/m/Y') : '-',
                 'plan_today'   => $sc['plan_today'],
                 'actual_today' => $sc['actual_today'],
                 'deviation'    => $sc['deviation'],
@@ -449,7 +465,7 @@ class ReportController extends Controller
                 'qty'                => $project->quantity,
                 'fabricator'         => $project->fabricator,
                 'contract'           => $project->contract_review ? $project->contract_review->format('d/m/Y') : '-',
-                'due'                => $project->due_date ? $project->due_date->format('d/m/Y') : '-',
+                'due'                => $project->effective_due_date ? $project->effective_due_date->format('d/m/Y') : '-',
                 'time_days'          => $project->time_consumption_days,
                 'time_hours'         => $project->time_consumption_hours,
                 'prep_percents'      => $prepPercents,
@@ -463,7 +479,7 @@ class ReportController extends Controller
                 'plan'               => $plan,
                 'actual'             => $overallActual,
                 'gap'                => $gap,
-                'status'             => Project::resolveStatus($overallActual, $project->due_date, $plan, $project->actual_finish_date),
+                'status'             => Project::resolveStatus($overallActual, $project->effective_due_date, $plan, $project->actual_finish_date),
             ];
         });
 
@@ -500,13 +516,15 @@ class ReportController extends Controller
         }
 
         $query = Project::query();
+        $projectDueExpression = 'COALESCE(due_date_revision, due_date)';
         if (!$showAllYears) {
-            $query->whereNotNull('due_date')->whereYear('due_date', $year);
+            $query->whereRaw("{$projectDueExpression} IS NOT NULL")
+                ->whereYear(\Illuminate\Support\Facades\DB::raw($projectDueExpression), $year);
             if ($month) {
-                $query->whereMonth('due_date', $month);
+                $query->whereMonth(\Illuminate\Support\Facades\DB::raw($projectDueExpression), $month);
             }
         }
-        $projects = $query->orderBy('due_date')->orderBy('project_name')->get();
+        $projects = $query->orderByRaw("{$projectDueExpression} ASC")->orderBy('project_name')->get();
 
         // Semua bulan -> hanya tahun; semua tahun -> "SEMUA TAHUN"
         if ($showAllYears) {

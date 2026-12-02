@@ -179,11 +179,6 @@
                 <span>All Projects</span>
             </a>
 
-            <a href="{{ route('dashboard', ['status' => 'ON_TRACK']) }}" class="nav-link-custom {{ request('status') === 'ON_TRACK' ? 'active' : '' }}">
-                <i class="bi bi-check-circle-fill text-success"></i>
-                <span>On Track Projects</span>
-            </a>
-
             <a href="{{ route('dashboard', ['status' => 'LEADING']) }}" class="nav-link-custom {{ request('status') === 'LEADING' ? 'active' : '' }}">
                 <i class="bi bi-arrow-up-circle-fill" style="color: #1e3a8a;"></i>
                 <span>Leading Projects</span>
@@ -199,9 +194,14 @@
                 <span>Delayed Projects</span>
             </a>
 
+            <a href="{{ route('dashboard', ['status' => 'ON_TRACK']) }}" class="nav-link-custom {{ request('status') === 'ON_TRACK' ? 'active' : '' }}">
+                <i class="bi bi-check-circle-fill text-success"></i>
+                <span>Closed On Time Projects</span>
+            </a>
+
             <a href="{{ route('dashboard', ['status' => 'CLOSED_LATE']) }}" class="nav-link-custom {{ request('status') === 'CLOSED_LATE' ? 'active' : '' }}">
                 <i class="bi bi-hourglass-bottom" style="color: #ea580c;"></i>
-                <span>Close Terlambat</span>
+                <span>Closed Delayed</span>
             </a>
 
             <!-- 2. DEPARTMENT WORKFLOW -->

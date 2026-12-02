@@ -108,8 +108,8 @@ class PpicReportXlsx
         $this->rowHeights[$h2] = 34;
 
         $simple = [
-            1 => 'NO', 2 => 'KODE PROYEK', 3 => 'NAMA PROYEK', 4 => 'CUSTOMER', 5 => "CONTRACT\nREVIEW", 6 => 'DUE DATE',
-            7 => "TIME CONSUMPTION\n(DAY)", 8 => "TIME CONSUMPTION\n(HOUR)", 9 => 'QTY', 10 => 'FABRICATOR',
+            1 => 'NO', 2 => 'PROJECT NUMBER', 3 => 'NAMA PROYEK', 4 => 'CUSTOMER', 5 => "CONTRACT\nREVIEW", 6 => 'DUE DATE',
+            7 => "TIME CONSUMPTION\n(DAY)", 8 => "TIME CONSUMPTION\n(HOUR)", 9 => 'QTY', 10 => 'ENTITY',
             $colPlan => 'PLANNING (%)', $colActual => "TOTAL\nPERCENTAGE", $colGap => 'GAP', $colStatus => 'STATUS',
         ];
         foreach ($simple as $col => $label) {

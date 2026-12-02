@@ -40,7 +40,7 @@
     <div class="print-head">
         <h1>{{ $project->project_name }} - Main Material</h1>
         <div class="meta">
-            Kode Proyek: {{ $project->project_code }}
+            Project Number: {{ $project->project_code }}
             &nbsp;|&nbsp; Customer: {{ $project->customer ?: '-' }}
             &nbsp;|&nbsp; Dicetak: {{ now()->format('d M Y H:i') }}
         </div>

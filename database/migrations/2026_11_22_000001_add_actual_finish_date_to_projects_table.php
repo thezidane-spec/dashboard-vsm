@@ -8,7 +8,7 @@ return new class extends Migration
 {
     /**
      * Tanggal aktual selesai proyek (diisi saat semua jobdesk 100%).
-     * Dipakai status CLOSE / CLOSE TERLAMBAT.
+     * Dipakai untuk menentukan status CLOSED ON TIME / CLOSED DELAYED.
      */
     public function up(): void
     {

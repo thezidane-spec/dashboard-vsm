@@ -11,7 +11,7 @@
         <h5 class="fw-bold m-0"><i class="bi {{ $meta['icon'] }} me-1 text-success"></i> {{ $meta['label'] }}</h5>
     </div>
     <p class="text-muted small mb-3" style="max-width: 860px;">
-        Kurva-S proyek: garis <strong>rencana</strong> disusun dari Due Date dan Planning (%) tiap divisi, garis <strong>aktual</strong> dari riwayat progress harian.
+        Kurva-S proyek: garis <strong>rencana</strong> disusun dari Due Date dan Planning (%) tiap departemen, garis <strong>aktual</strong> dari riwayat progress harian.
         Garis aktual bisa selesai sebelum due date atau terus berjalan melewatinya kalau terlambat.
         Filter Tahun dan Bulan (berdasarkan due date proyek) memengaruhi tabel ringkasan di bawah grafik.
     </p>
@@ -74,7 +74,7 @@
                 <thead class="table-light">
                     <tr class="text-center text-uppercase" style="font-size: 0.72rem;">
                         <th>No</th>
-                        <th>Kode Proyek</th>
+                        <th>Project Number</th>
                         <th class="text-start">Nama Proyek</th>
                         <th>Due Date</th>
                         <th>Rencana</th>

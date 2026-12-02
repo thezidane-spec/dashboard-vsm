@@ -111,7 +111,7 @@
         .form-actions-left > * { flex: 1 1 0; }
 
         /* ---- halaman laporan (Summary Report) ---- */
-        /* kotak angka ringkasan (Total Proyek, Rata-rata, On Track, dst.): 3 per baris dan mungil */
+        /* kotak angka ringkasan (Total Proyek, Rata-rata, Closed On Time, dst.): 3 per baris dan mungil */
         .row > [class*="col-"]:has(> .report-kpi) { flex: 0 0 auto; width: 33.3333%; }
         .row:has(> [class*="col-"] > .report-kpi) { --bs-gutter-x: .5rem; --bs-gutter-y: .5rem; }
         .report-kpi { padding: 7px 6px !important; border-radius: 10px !important; height: 100%; display: flex; flex-direction: column; justify-content: center; }

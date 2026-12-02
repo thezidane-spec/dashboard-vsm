@@ -93,7 +93,7 @@
                 <thead>
             <tr>
                 <th rowspan="3">No</th>
-                <th rowspan="3">Kode Proyek</th>
+                <th rowspan="3">Project Number</th>
                 <th rowspan="3">Nama Proyek</th>
                 <th rowspan="3">Customer</th>
                 <th rowspan="3">Contract<br>Review</th>
@@ -101,7 +101,7 @@
                 <th rowspan="3">Time Consumption<br>(Day)</th>
                 <th rowspan="3">Time Consumption<br>(Hour)</th>
                 <th rowspan="3">Qty</th>
-                <th rowspan="3">Fabricator</th>
+                <th rowspan="3">Entity</th>
                 <th colspan="{{ count($prepDivisions) + 1 }}" class="group-prep">Preparation ({{ array_sum(array_column($prepDivisions, 'weight')) }}%)</th>
                 <th colspan="{{ count($productionTasks) + 1 }}" class="group-prod">Production ({{ array_sum(array_column($productionTasks, 'weight')) }}%)</th>
                 <th colspan="{{ count($qcTasks) + 1 }}" class="group-qc">Finish Process ({{ array_sum(\App\Models\Project::$qcTasks) }}%)</th>

@@ -65,12 +65,6 @@
             </div>
         </div>
         <div class="col-6 col-md">
-            <div class="report-kpi border-start border-4 border-success">
-                <small class="text-success">On Track</small>
-                <h3>{{ $summary['on_track'] }}</h3>
-            </div>
-        </div>
-        <div class="col-6 col-md">
             <div class="report-kpi border-start border-4" style="border-color: #1e3a8a !important;">
                 <small style="color: #1e3a8a;">Leading</small>
                 <h3>{{ $summary['leading'] }}</h3>
@@ -89,8 +83,14 @@
             </div>
         </div>
         <div class="col-6 col-md">
+            <div class="report-kpi border-start border-4 border-success">
+                <small class="text-success">Closed On Time</small>
+                <h3>{{ $summary['on_track'] }}</h3>
+            </div>
+        </div>
+        <div class="col-6 col-md">
             <div class="report-kpi border-start border-4" style="border-color:#ea580c !important;">
-                <small style="color:#ea580c;">Close Terlambat</small>
+                <small style="color:#ea580c;">Closed Delayed</small>
                 <h3>{{ $summary['closed_late'] }}</h3>
             </div>
         </div>
@@ -136,7 +136,7 @@
                 <thead>
                     <tr>
                         <th rowspan="2">No</th>
-                        <th rowspan="2">Kode Proyek</th>
+                        <th rowspan="2">Project Number</th>
                         <th rowspan="2" class="report-name">Nama Proyek</th>
                         <th rowspan="2">Customer</th>
                         <th rowspan="2">Qty</th>
@@ -191,13 +191,13 @@
         $fmtIssueDate = function ($d) { try { return $d ? \Carbon\Carbon::parse($d)->format('d/m/Y') : '-'; } catch (\Throwable $e) { return '-'; } };
     @endphp
     <div class="card border-0 shadow-sm rounded-3 p-3 bg-white mt-3">
-        <div class="fw-bold mb-2 text-danger"><i class="bi bi-exclamation-triangle-fill me-1"></i> PROBLEM DIVISI {{ strtoupper($meta['label']) }}</div>
+        <div class="fw-bold mb-2 text-danger"><i class="bi bi-exclamation-triangle-fill me-1"></i> PROBLEM {{ strtoupper($meta['label']) }}</div>
         <div class="report-scroll">
             <table class="table table-bordered table-hover report-table mb-0 table-stack">
                 <thead>
                     <tr>
                         <th>No</th>
-                        <th>Kode Proyek</th>
+                        <th>Project Number</th>
                         <th class="report-name">Nama Proyek</th>
                         <th>Problem</th>
                         <th>Root Cause</th>
@@ -211,7 +211,7 @@
                     @forelse($issueRows as $i => $issue)
                         <tr>
                             <td class="text-center-num stack-hide">{{ $i + 1 }}</td>
-                            <td class="fw-semibold" data-label="Kode Proyek">{{ $issue['code'] }}</td>
+                            <td class="fw-semibold" data-label="Project Number">{{ $issue['code'] }}</td>
                             <td class="report-name"><a href="{{ route('projects.edit', $issue['project_id']) }}" class="text-decoration-none text-dark fw-semibold">{{ $issue['name'] }}</a></td>
                             <td style="min-width:200px;" data-label="Problem">{{ $issue['problem'] !== '' ? $issue['problem'] : '-' }} @if($issue['problem'] !== '')<span class="badge bg-warning-subtle text-warning-emphasis">{{ $fmtIssueDate($issue['date']) }}</span>@endif @if(!empty($issue['jobdesk_label']))<span class="badge bg-primary-subtle text-primary-emphasis">{{ $issue['jobdesk_label'] }}</span>@endif</td>
                             <td style="min-width:160px;" data-label="Root Cause">{{ $issue['root_cause'] !== '' ? $issue['root_cause'] : '-' }}</td>
@@ -229,7 +229,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="9" class="text-center text-muted py-3">Belum ada problem tercatat untuk divisi ini.</td></tr>
+                        <tr><td colspan="9" class="text-center text-muted py-3">Belum ada problem tercatat untuk departemen ini.</td></tr>
                     @endforelse
                 </tbody>
             </table>

@@ -42,7 +42,7 @@ class VsmApiController extends Controller
             'project_name'         => $p->project_name,
             'customer'             => $p->customer,
             'quantity'             => $p->quantity,
-            'due_date'             => $this->d($p->due_date),
+            'due_date'             => $this->d($p->effective_due_date),
             'delivery_date'        => $this->d($p->delivery_date),
             'actual_delivery_date' => $this->d($p->actual_delivery_date),
             'actual_finish_date'   => $this->d($p->actual_finish_date),

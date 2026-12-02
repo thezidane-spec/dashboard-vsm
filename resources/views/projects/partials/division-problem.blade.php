@@ -11,7 +11,7 @@
 @endphp
 <div class="mt-3 p-3 rounded-3 border bg-white div-problem-box" style="border-color:#fecaca !important; background:#fffafa !important;">
     <div class="d-flex justify-content-between align-items-center mb-2">
-        <span class="fw-bold small text-danger"><i class="bi bi-exclamation-triangle-fill me-1"></i> PROBLEM DIVISI {{ strtoupper($divLabel) }}</span>
+        <span class="fw-bold small text-danger"><i class="bi bi-exclamation-triangle-fill me-1"></i> PROBLEM {{ strtoupper($divLabel) }}</span>
         <span class="badge bg-danger-subtle text-danger border border-danger-subtle">{{ count($divEntries) }} problem tercatat</span>
     </div>
 
@@ -19,7 +19,7 @@
         <div class="row g-2 report-input-row">
             <div class="col-md-6">
                 <label class="form-label-custom">Problem</label>
-                <input type="text" name="div_problem[{{ $division }}][text]" class="form-control-custom" maxlength="500" placeholder="Tulis masalah di divisi ini (kosongkan jika tidak ada)">
+                <input type="text" name="div_problem[{{ $division }}][text]" class="form-control-custom" maxlength="500" placeholder="Tulis masalah (kosongkan jika tidak ada)">
             </div>
             <div class="col-md-3">
                 <label class="form-label-custom">Tanggal Problem</label>

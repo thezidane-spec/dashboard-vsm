@@ -5,7 +5,7 @@
 @php
     $weeklyReports = $project->weeklyReports()->with('photos')->get();
 @endphp
-<div class="custom-card p-4 mb-4 bg-white rounded-3 border" id="weekly-section">
+<div class="custom-card p-4 mb-4 bg-white rounded-3 border" id="weekly-section" data-edit-step="additional">
     <div class="section-header d-flex justify-content-between align-items-center flex-wrap gap-2">
         <span class="d-flex align-items-center gap-2">
             <i class="bi bi-camera text-success fs-5"></i>

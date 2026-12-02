@@ -77,6 +77,89 @@
             cursor: not-allowed;
         }
 
+        #form-update-project {
+            padding-bottom: 132px;
+        }
+
+        [data-edit-step].edit-step-hidden {
+            display: none !important;
+        }
+
+        .form-actions-bar {
+            position: fixed;
+            z-index: 1040;
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: calc(100% - 32px);
+            max-width: 1050px;
+            margin: 0 !important;
+            gap: 12px;
+            flex-wrap: wrap;
+            background: rgba(255, 255, 255, 0.97);
+            box-shadow: 0 -4px 18px rgba(15, 23, 42, 0.12);
+            backdrop-filter: blur(8px);
+        }
+
+        .edit-step-navigation {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex: 1 1 420px;
+            min-width: 0;
+        }
+
+        .edit-step-status {
+            flex: 1;
+            min-width: 120px;
+            text-align: center;
+            line-height: 1.25;
+        }
+
+        .form-actions-left {
+            flex: 0 0 auto;
+        }
+
+        .form-actions-main {
+            white-space: nowrap;
+        }
+
+        @media (max-width: 767.98px) {
+            #form-update-project {
+                padding-bottom: 160px;
+            }
+
+            .form-actions-bar {
+                width: calc(100% - 16px);
+                padding: 10px !important;
+                gap: 8px;
+            }
+
+            .edit-step-navigation {
+                flex: 1 1 100%;
+                justify-content: space-between;
+            }
+
+            .form-actions-left {
+                flex: 1 1 auto;
+            }
+
+            .form-actions-main {
+                flex: 1 1 auto;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .form-actions-bar .btn {
+                padding: 8px 10px !important;
+                font-size: 0.76rem;
+            }
+
+            .edit-step-status {
+                font-size: 0.78rem;
+            }
+        }
+
         .division-header-box {
             background: #f8fafc;
             border: 1.5px solid #cbd5e1;
@@ -331,7 +414,7 @@
             
             <div class="row text-start small mb-2">
                 <div class="col-6">
-                    <div>Kode Proyek: <strong>{{ $project->project_code }}</strong></div>
+                    <div>Project Number: <strong>{{ $project->project_code }}</strong></div>
                     <div>Nama Proyek: <strong>{{ $project->project_name }}</strong></div>
                     <div>Customer: <strong>{{ $project->customer }}</strong></div>
                 </div>
@@ -369,7 +452,7 @@
             @method('PUT')
 
             <!-- LIVE PREVIEW CALCULATION BANNER -->
-            <div class="p-4 rounded-3 text-white mb-4" style="background-color: var(--mei-green-dark, #047857);">
+            <div class="p-4 rounded-3 text-white mb-4" data-edit-step="engineering" style="background-color: var(--mei-green-dark, #047857);">
                 <div class="row align-items-center g-3">
                     <div class="col-md-7">
                         <span class="badge bg-white text-dark fw-bold mb-2">Kalkulasi Otomatis</span>
@@ -390,7 +473,7 @@
             </div>
 
             <!-- SECTION 1: INFORMASI UTAMA & VSM DETAILS -->
-            <div class="custom-card p-4 mb-4 bg-white rounded-3 border">
+            <div class="custom-card p-4 mb-4 bg-white rounded-3 border" data-edit-step="engineering">
                 <div class="section-header">
                     <span class="d-flex align-items-center gap-2">
                         <i class="bi bi-info-circle-fill text-success fs-5"></i>
@@ -401,7 +484,7 @@
 
                 <div class="row g-3 form-2col">
                     <div class="col-md-4">
-                        <label class="form-label-custom">Kode Proyek</label>
+                        <label class="form-label-custom">Project Number</label>
                         @if(!$canEditGeneral) <input type="hidden" name="project_code" value="{{ $project->project_code }}"> @endif
                         <input type="text" name="project_code" class="form-control-custom {{ !$canEditGeneral ? 'form-control-readonly' : '' }}" value="{{ old('project_code', $project->project_code) }}" {{ !$canEditGeneral ? 'readonly' : 'required' }}>
                         @error('project_code') <div class="text-danger small mt-1">{{ $message }}</div> @enderror
@@ -427,7 +510,7 @@
                     </div>
 
                     <div class="col-md-3">
-                        <label class="form-label-custom">Fabricator</label>
+                        <label class="form-label-custom">Entity</label>
                         @if(!$canEditGeneral) <input type="hidden" name="fabricator" value="{{ $project->fabricator }}"> @endif
                         <input type="text" name="fabricator" class="form-control-custom {{ !$canEditGeneral ? 'form-control-readonly' : '' }}" value="{{ $project->fabricator }}" placeholder="Workshop / Subcon..." {{ !$canEditGeneral ? 'disabled' : '' }}>
                     </div>
@@ -435,7 +518,7 @@
                     <div class="col-md-3">
                         <label class="form-label-custom">Plan Total Overall (%)</label>
                         <input type="text" id="input_plan_progress" class="form-control-custom form-control-readonly" value="{{ $project->plan_progress }}" readonly title="Otomatis dari jarak hari Contract Review sampai Due Date, bertambah tiap hari">
-                        <small class="text-muted d-block mt-1" style="font-size: 0.68rem;">{{ ($project->contract_review && $project->due_date) ? 'Otomatis: jarak hari Contract Review sampai Due Date' : 'Isi Contract Review & Due Date agar otomatis' }}</small>
+                        <small class="text-muted d-block mt-1" style="font-size: 0.68rem;">{{ ($project->contract_review && $project->effective_due_date) ? 'Otomatis: jarak hari Contract Review sampai Due Date' : 'Isi Contract Review & Due Date agar otomatis' }}</small>
                     </div>
 
                     <div class="col-md-3">
@@ -457,9 +540,10 @@
                     </div>
 
                     <div class="col-md-3">
-                        <label class="form-label-custom">Delivery Date <span class="text-muted fw-normal">(Rencana)</span></label>
-                        @if(!$canEditGeneral) <input type="hidden" name="delivery_date" value="{{ $project->delivery_date ? $project->delivery_date->format('Y-m-d') : '' }}"> @endif
-                        <input type="date" name="delivery_date" class="form-control-custom {{ !$canEditGeneral ? 'form-control-readonly' : '' }}" value="{{ $project->delivery_date ? $project->delivery_date->format('Y-m-d') : '' }}" {{ !$canEditGeneral ? 'disabled' : '' }}>
+                        <label class="form-label-custom">Due Date Revision</label>
+                        @if(!$canEditGeneral) <input type="hidden" name="due_date_revision" value="{{ $project->due_date_revision ? $project->due_date_revision->format('Y-m-d') : '' }}"> @endif
+                        <input type="date" name="due_date_revision" class="form-control-custom {{ !$canEditGeneral ? 'form-control-readonly' : '' }}" value="{{ old('due_date_revision', $project->due_date_revision ? $project->due_date_revision->format('Y-m-d') : '') }}" {{ !$canEditGeneral ? 'disabled' : '' }}>
+                        <small class="text-muted d-block mt-1" style="font-size: 0.68rem;">Jika diisi, tanggal ini menjadi Due Date yang ditampilkan; Due Date utama tetap tersimpan.</small>
                     </div>
 
                     <div class="col-md-3">
@@ -479,7 +563,7 @@
                 $donutActualColor = $donutActual >= 100 ? '#16a34a' : ($donutActual >= 51 ? '#d97706' : '#dc2626');
                 $donutGapColor    = $donutGap >= 0 ? '#16a34a' : '#dc2626';
             @endphp
-            <div class="custom-card p-4 mb-4 bg-white rounded-3 border" id="donut-section">
+            <div class="custom-card p-4 mb-4 bg-white rounded-3 border" id="donut-section" data-edit-step="engineering">
                 <div class="section-header">
                     <span class="d-flex align-items-center gap-2">
                         <i class="bi bi-pie-chart-fill text-success fs-5"></i>
@@ -506,24 +590,24 @@
             </div>
 
             <!-- SECTION 2: CHECKLIST & PARAMETER GRANULAR DIVISI -->
-            <div class="custom-card p-4 mb-4 bg-white rounded-3 border">
+            <div class="custom-card p-4 mb-4 bg-white rounded-3 border" id="department-progress-card">
                 <div class="section-header">
                     <span class="d-flex align-items-center gap-2">
                         <i class="bi bi-check2-square text-success fs-5"></i>
                         <span>2. PROGRESS & TARGET PARAMETER PER DEPARTEMEN</span>
                     </span>
-                    <span class="badge bg-white text-success border border-success-subtle fw-semibold">Langkah 2</span>
+                    <span class="badge bg-white text-success border border-success-subtle fw-semibold">Progress Departemen</span>
                 </div>
 
                 <!-- 3. DIVISI ENGINEERING -->
-                <div class="division-header-box">
+                <div class="division-header-box" data-edit-step="engineering">
                     @php
                         $engActive       = $project->activeEngineeringTasks();
                         $engTotalCount   = count(\App\Models\Project::$engineeringTasks);
                     @endphp
                     <div class="division-title-bar">
                         <div class="d-flex align-items-center gap-3 flex-wrap">
-                            <h6 class="fw-bold m-0 text-success"><i class="bi bi-gear-wide-connected me-1"></i> DIVISI ENGINEERING</h6>
+                            <h6 class="fw-bold m-0 text-success"><i class="bi bi-gear-wide-connected me-1"></i> ENGINEERING</h6>
 
                             {{-- Pilih jobdesk Engineering yang diperlukan proyek ini. Default semua tercentang. --}}
                             <div class="dropdown no-print">
@@ -546,7 +630,7 @@
                                 @endif
                             </div>
                         </div>
-                        <span class="badge bg-success-subtle text-success border border-success fw-bold">Bobot Divisi: 10%</span>
+                        <span class="badge bg-success-subtle text-success border border-success fw-bold">Bobot: 10%</span>
                     </div>
                     <div class="row align-items-center g-3 mb-3 form-2col">
                         <div class="col-md-3">
@@ -560,7 +644,7 @@
                             <input type="number" name="plan_engineering" class="form-control-custom {{ !$canEditEngineering ? 'form-control-readonly' : '' }}" value="{{ $project->plan_engineering }}" min="0" max="100" {{ !$canEditEngineering ? 'disabled' : '' }}>
                         </div>
                         <div class="col-md-3">
-                            <label class="form-label-custom">Actual Progress Divisi</label>
+                            <label class="form-label-custom">Actual Progress</label>
                             <input type="text" id="display-progress-engineering" class="form-control-custom form-control-readonly text-success fw-bold" value="{{ $project->progress_engineering }}%" readonly>
                         </div>
                         <div class="col-md-3 text-end">
@@ -995,10 +1079,10 @@
                 </div>
 
                 <!-- 1. DIVISI PROCUREMENT -->
-                <div class="division-header-box">
+                <div class="division-header-box" data-edit-step="procurement">
                     <div class="division-title-bar">
-                        <h6 class="fw-bold m-0 text-success"><i class="bi bi-cart-check-fill me-1"></i> DIVISI PROCUREMENT</h6>
-                        <span class="badge bg-success-subtle text-success border border-success fw-bold">Bobot Divisi: 10%</span>
+                        <h6 class="fw-bold m-0 text-success"><i class="bi bi-cart-check-fill me-1"></i> PROCUREMENT</h6>
+                        <span class="badge bg-success-subtle text-success border border-success fw-bold">Bobot: 10%</span>
                     </div>
                     <div class="row align-items-center g-3 mb-3 form-2col">
                         <div class="col-md-3">
@@ -1019,7 +1103,7 @@
                             <input type="number" name="plan_procurement" class="form-control-custom {{ !$canEditProcurement ? 'form-control-readonly' : '' }}" value="{{ $project->plan_procurement }}" min="0" max="100" {{ !$canEditProcurement ? 'disabled' : '' }}>
                         </div>
                         <div class="col-md-3">
-                            <label class="form-label-custom">Actual Progress Divisi</label>
+                            <label class="form-label-custom">Actual Progress</label>
                             <input type="text" class="form-control-custom form-control-readonly text-success fw-bold" value="{{ $project->progress_procurement }}%" readonly>
                             @php $deadlineInfo = $project->getDepartmentDeadlineInfo('procurement'); @endphp
                             <small class="{{ $deadlineInfo['text_class'] }} fw-bold d-block mt-2"><i class="bi {{ $deadlineInfo['icon'] }} me-1"></i> {{ $deadlineInfo['label'] }}</small>
@@ -1200,13 +1284,13 @@
                 </div>
 
                 <!-- 2. DIVISI PPIC -->
-                <div class="division-header-box">
+                <div class="division-header-box" data-edit-step="ppic">
                     <div class="division-title-bar">
                         <div class="d-flex align-items-center gap-3 flex-wrap">
-                            <h6 class="fw-bold m-0 text-success"><i class="bi bi-calendar3 me-1"></i> DIVISI PPIC</h6>
+                            <h6 class="fw-bold m-0 text-success"><i class="bi bi-calendar3 me-1"></i> PPIC</h6>
                             @include('projects.partials.task-dropdown', ['division' => 'ppic', 'info' => \App\Models\Project::$ppicTaskInfo, 'canEdit' => $canEditPPIC])
                         </div>
-                        <span class="badge bg-success-subtle text-success border border-success fw-bold">Bobot Divisi: {{ array_sum(\App\Models\Project::$ppicTasks) }}%</span>
+                        <span class="badge bg-success-subtle text-success border border-success fw-bold">Bobot: {{ array_sum(\App\Models\Project::$ppicTasks) }}%</span>
                     </div>
                     <div class="row align-items-center g-3 mb-3 form-2col">
                         <div class="col-md-3">
@@ -1220,7 +1304,7 @@
                             <input type="number" name="plan_ppic" class="form-control-custom {{ !$canEditPPIC ? 'form-control-readonly' : '' }}" value="{{ $project->plan_ppic }}" min="0" max="100" {{ !$canEditPPIC ? 'disabled' : '' }}>
                         </div>
                         <div class="col-md-3">
-                            <label class="form-label-custom">Actual Progress Divisi</label>
+                            <label class="form-label-custom">Actual Progress</label>
                             <input type="text" id="display-progress-ppic" class="form-control-custom form-control-readonly text-success fw-bold" value="{{ $project->progress_ppic }}%" readonly>
                         </div>
                         <div class="col-md-3 text-end">
@@ -1234,10 +1318,10 @@
                 </div>
 
                 <!-- 4. DIVISI PRODUCTION -->
-                <div class="division-header-box">
+                <div class="division-header-box" data-edit-step="production">
                     <div class="division-title-bar">
-                        <h6 class="fw-bold m-0 text-success"><i class="bi bi-tools me-1"></i> DIVISI PRODUCTION</h6>
-                        <span class="badge bg-success-subtle text-success border border-success fw-bold">Bobot Divisi: 50%</span>
+                        <h6 class="fw-bold m-0 text-success"><i class="bi bi-tools me-1"></i> PRODUCTION</h6>
+                        <span class="badge bg-success-subtle text-success border border-success fw-bold">Bobot: 50%</span>
                     </div>
                     <div class="row align-items-center g-3 mb-3 form-2col">
                         <div class="col-md-3">
@@ -1251,7 +1335,7 @@
                             <input type="number" name="plan_production" class="form-control-custom {{ !$canEditProduction ? 'form-control-readonly' : '' }}" value="{{ $project->plan_production }}" min="0" max="100" {{ !$canEditProduction ? 'disabled' : '' }}>
                         </div>
                         <div class="col-md-3">
-                            <label class="form-label-custom">Actual Progress Divisi</label>
+                            <label class="form-label-custom">Actual Progress</label>
                             <input type="text" id="display-progress-production" class="form-control-custom form-control-readonly text-success fw-bold" value="{{ $project->progress_production }}%" readonly>
                         </div>
                         <div class="col-md-3 text-end">
@@ -1313,13 +1397,13 @@
                 </div>
 
                 <!-- 5. DIVISI FINISH PROCESS (dulu Finishing; tanpa MDR, NDT & BAPP) -->
-                <div class="division-header-box">
+                <div class="division-header-box" data-edit-step="finish">
                     <div class="division-title-bar">
                         <div class="d-flex align-items-center gap-3 flex-wrap">
-                            <h6 class="fw-bold m-0 text-success"><i class="bi bi-shield-check me-1"></i> DIVISI FINISH PROCESS</h6>
+                            <h6 class="fw-bold m-0 text-success"><i class="bi bi-shield-check me-1"></i> FINISH PROCESS</h6>
                             @include('projects.partials.task-dropdown', ['division' => 'finishing', 'info' => \App\Models\Project::$qcTaskInfo, 'canEdit' => $canEditFinishing])
                         </div>
-                        <span class="badge bg-success-subtle text-success border border-success fw-bold">Bobot Divisi: {{ array_sum(\App\Models\Project::$qcTasks) }}%</span>
+                        <span class="badge bg-success-subtle text-success border border-success fw-bold">Bobot: {{ array_sum(\App\Models\Project::$qcTasks) }}%</span>
                     </div>
                     <div class="row align-items-center g-3 mb-3 form-2col">
                         <div class="col-md-3">
@@ -1333,7 +1417,7 @@
                             <input type="number" name="plan_qc" class="form-control-custom {{ !$canEditFinishing ? 'form-control-readonly' : '' }}" value="{{ $project->plan_qc }}" min="0" max="100" {{ !$canEditFinishing ? 'disabled' : '' }}>
                         </div>
                         <div class="col-md-3">
-                            <label class="form-label-custom">Actual Progress Divisi</label>
+                            <label class="form-label-custom">Actual Progress</label>
                             <input type="text" id="display-progress-qc" class="form-control-custom form-control-readonly text-success fw-bold" value="{{ $project->progress_qc }}%" readonly>
                         </div>
                         <div class="col-md-3 text-end">
@@ -1347,10 +1431,10 @@
                 </div>
 
                 <!-- 6. DIVISI QA/QC (MDR & NDT, dipisah dari Finishing) -->
-                <div class="division-header-box">
+                <div class="division-header-box" data-edit-step="qaqc">
                     <div class="division-title-bar">
                         <div class="d-flex align-items-center gap-3 flex-wrap">
-                            <h6 class="fw-bold m-0 text-success"><i class="bi bi-patch-check-fill me-1"></i> DIVISI QA/QC</h6>
+                            <h6 class="fw-bold m-0 text-success"><i class="bi bi-patch-check-fill me-1"></i> QA/QC</h6>
                             @php $qaqcInfo = $project->qaqcInfoWithCustom(); @endphp
                             @include('projects.partials.task-dropdown', ['division' => 'qaqc', 'info' => $qaqcInfo, 'canEdit' => $canEditQC])
                             @if($canEditQC)
@@ -1360,7 +1444,7 @@
                                 </button>
                             @endif
                         </div>
-                        <span class="badge bg-success-subtle text-success border border-success fw-bold">Bobot Divisi: {{ rtrim(rtrim(number_format(\App\Models\Project::QAQC_TOTAL, 2), '0'), '.') }}%</span>
+                        <span class="badge bg-success-subtle text-success border border-success fw-bold">Bobot: {{ rtrim(rtrim(number_format(\App\Models\Project::QAQC_TOTAL, 2), '0'), '.') }}%</span>
                     </div>
                     <div class="row align-items-center g-3 mb-3 form-2col">
                         <div class="col-md-3">
@@ -1374,7 +1458,7 @@
                             <input type="number" name="plan_qaqc" class="form-control-custom {{ !$canEditQC ? 'form-control-readonly' : '' }}" value="{{ $project->plan_qaqc }}" min="0" max="100" {{ !$canEditQC ? 'disabled' : '' }}>
                         </div>
                         <div class="col-md-3">
-                            <label class="form-label-custom">Actual Progress Divisi</label>
+                            <label class="form-label-custom">Actual Progress</label>
                             <input type="text" id="display-progress-qaqc" class="form-control-custom form-control-readonly text-success fw-bold" value="{{ $project->progress_qaqc }}%" readonly>
                         </div>
                         <div class="col-md-3 text-end">
@@ -1400,7 +1484,7 @@
                 $remarksRow   = $project->remarksRow();
                 $remarksCount = count($remarksRow['problems']) + count($remarksRow['tasks']) + count($remarksRow['pics']);
             @endphp
-            <div class="custom-card p-4 mb-4 bg-white rounded-3 border" id="remarks-section">
+            <div class="custom-card p-4 mb-4 bg-white rounded-3 border" id="remarks-section" data-edit-step="additional">
                 <div class="section-header d-flex justify-content-between align-items-center">
                     <span class="d-flex align-items-center gap-2">
                         <i class="bi bi-chat-square-text-fill text-warning fs-5"></i>
@@ -1436,7 +1520,7 @@
 
             <!-- SECTION: S-CURVE PROGRESS (rencana dari Due Date + Planning % divisi vs aktual harian) -->
             @php $canCorrectHistory = in_array(strtolower((string) (auth()->user()->role ?? '')), ['admin', 'ppic'], true); @endphp
-            <div class="custom-card p-4 mb-4 bg-white rounded-3 border" id="scurve-section">
+            <div class="custom-card p-4 mb-4 bg-white rounded-3 border" id="scurve-section" data-edit-step="additional">
                 <div class="section-header d-flex justify-content-between align-items-center">
                     <span class="d-flex align-items-center gap-2">
                         <i class="bi bi-graph-up-arrow text-success fs-5"></i>
@@ -1463,7 +1547,7 @@
             @include('projects.partials.weekly-report', ['project' => $project, 'canWeekly' => $canCorrectHistory])
 
             <!-- SECTION: DELIVERY & PENYELESAIAN PROYEK -- di bawah Weekly Report (Foto Progress) -->
-            <div class="custom-card p-4 mb-4 bg-white rounded-3 border" id="finish-section">
+            <div class="custom-card p-4 mb-4 bg-white rounded-3 border" id="finish-section" data-edit-step="additional">
                 <div class="section-header">
                     <span class="d-flex align-items-center gap-2">
                         <i class="bi bi-truck text-success fs-5"></i>
@@ -1482,14 +1566,14 @@
                         <label class="form-label-custom">Tanggal Aktual Selesai Project</label>
                         @if(!$canEditDelivery) <input type="hidden" name="actual_finish_date" value="{{ $project->actual_finish_date ? $project->actual_finish_date->format('Y-m-d') : '' }}"> @endif
                         <input type="date" name="actual_finish_date" id="input_actual_finish_date" class="form-control-custom {{ !$canEditDelivery ? 'form-control-readonly' : '' }}" value="{{ old('actual_finish_date', $project->actual_finish_date ? $project->actual_finish_date->format('Y-m-d') : '') }}" {{ !$canEditDelivery ? 'disabled' : '' }}>
-                        <div class="form-text" style="font-size:.7rem">Isi saat proyek benar-benar selesai. Hanya bisa tersimpan jika <strong>semua jobdesk sudah 100%</strong>. Setelah tersimpan, status proyek menjadi <strong>CLOSE</strong> (atau <strong>CLOSE TERLAMBAT</strong> bila lewat Due Date).</div>
+                        <div class="form-text" style="font-size:.7rem">Isi saat proyek benar-benar selesai. Hanya bisa tersimpan jika <strong>semua jobdesk sudah 100%</strong>. Setelah tersimpan, status proyek menjadi <strong>CLOSED ON TIME</strong> (atau <strong>CLOSED DELAYED</strong> bila lewat Due Date).</div>
                     </div>
                 </div>
             </div>
 
             <!-- SECTION 3: INPUT DAILY REPORT DEPARTEMEN -->
             @if($canSubmitAny)
-            <div class="custom-card p-4 mb-4 bg-white rounded-3 border">
+            <div class="custom-card p-4 mb-4 bg-white rounded-3 border" data-edit-step="additional">
                 <div class="section-header">
                     <span class="d-flex align-items-center gap-2">
                         <i class="bi bi-journal-plus text-success fs-5"></i>
@@ -1514,7 +1598,7 @@
                 </div>
             </div>
             @else
-            <div class="alert alert-info d-flex align-items-center gap-2 mb-4" role="alert">
+            <div class="alert alert-info d-flex align-items-center gap-2 mb-4" data-edit-step="additional" role="alert">
                 <i class="bi bi-info-circle-fill fs-5"></i>
                 <div>
                     Anda sedang memantau halaman proyek ini dalam mode <strong>Read-Only (Hanya Melihat)</strong>. Pengisian Laporan Harian hanya diizinkan untuk PIC Departemen yang berwenang.
@@ -1523,7 +1607,7 @@
             @endif
 
             <!-- SECTION 4: HISTORI DAILY REPORT DEPARTEMEN (PRINT AREA) -->
-            <div class="custom-card p-4 mb-4 bg-white rounded-3 border print-area">
+            <div class="custom-card p-4 mb-4 bg-white rounded-3 border print-area" data-edit-step="additional">
                 <div class="section-header d-flex justify-content-between align-items-center no-print">
                     <span class="d-flex align-items-center gap-2">
                         <i class="bi bi-clock-history text-success fs-5"></i>
@@ -1584,7 +1668,7 @@
             </div>
 
             <!-- SECTION 5: AUDIT TRAIL & ACTIVITY LOG (REKAM JEJAK SISTEM) -->
-            <div class="custom-card p-4 mb-4 bg-white rounded-3 border print-area">
+            <div class="custom-card p-4 mb-4 bg-white rounded-3 border print-area" data-edit-step="additional">
                 <div class="section-header d-flex justify-content-between align-items-center no-print">
                     <span class="d-flex align-items-center gap-2">
                         <i class="bi bi-shield-check text-success fs-5"></i>
@@ -1606,7 +1690,7 @@
                         <thead class="table-light">
                             <tr>
                                 <th style="width: 15%;">WAKTU</th>
-                                <th style="width: 18%;">USER & DIVISI</th>
+                                <th style="width: 18%;">USER & DEPARTMENT</th>
                                 <th style="width: 15%;">AKSI</th>
                                 <th>DESKRIPSI / PERUBAHAN DATA</th>
                             </tr>
@@ -1696,6 +1780,19 @@
 
             <!-- BUTTON ACTIONS -->
             <div class="d-flex justify-content-between align-items-center mb-5 p-3 custom-card no-print form-actions-bar">
+                <div class="edit-step-navigation" aria-label="Navigasi halaman update progress">
+                    <button type="button" class="btn btn-outline-success fw-bold rounded-3" id="edit-step-previous">
+                        <i class="bi bi-arrow-left me-1"></i> Kembali
+                    </button>
+                    <div class="edit-step-status" aria-live="polite">
+                        <small class="d-block text-muted" id="edit-step-count">Halaman 1 dari 7</small>
+                        <strong id="edit-step-title">Informasi Utama &amp; Engineering</strong>
+                    </div>
+                    <button type="button" class="btn btn-outline-success fw-bold rounded-3" id="edit-step-next">
+                        Berikutnya <i class="bi bi-arrow-right ms-1"></i>
+                    </button>
+                </div>
+
                 <div class="d-flex align-items-center gap-2 form-actions-left">
                     <a href="{{ route('dashboard') }}" class="btn btn-outline-secondary px-4 py-2 fw-bold rounded-3">Batal</a>
                     @if($canEditGeneral)
@@ -2423,7 +2520,7 @@
                         <label class="form-label-custom" for="customTaskDesc">Deskripsi</label>
                         <textarea id="customTaskDesc" class="form-control-custom" rows="3" maxlength="300" placeholder="Penjelasan singkat jobdesk ini"></textarea>
                     </div>
-                    <div class="small text-muted">Jobdesk baru punya Start Date, Due Date, Tanggal Update, dan persen progress seperti jobdesk lain. Bobot divisi QA/QC tetap 6% (dibagi rata).</div>
+                    <div class="small text-muted">Jobdesk baru punya Start Date, Due Date, Tanggal Update, dan persen progress seperti jobdesk lain. Bobot QA/QC tetap 6% (dibagi rata).</div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
@@ -2598,6 +2695,29 @@
                 return Math.max(0, Math.min(100, val));
             }
 
+            function parseDate(value) {
+                const parts = value.split('-');
+                return new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+            }
+
+            function refreshPlan() {
+                const contractEl = document.querySelector('input[name="contract_review"]');
+                const dueEl = document.querySelector('input[name="due_date"]');
+                const revisionEl = document.querySelector('input[name="due_date_revision"]');
+                const dueValue = revisionEl && revisionEl.value ? revisionEl.value : (dueEl ? dueEl.value : '');
+                if (!inputPlan || !contractEl || !contractEl.value || !dueValue) return;
+
+                const start = parseDate(contractEl.value);
+                const due = parseDate(dueValue);
+                const today = new Date();
+                today.setHours(0, 0, 0, 0);
+                const totalDays = Math.round((due - start) / 86400000);
+                const elapsedDays = Math.round((today - start) / 86400000);
+                inputPlan.value = totalDays <= 0
+                    ? (today >= due ? 100 : 0)
+                    : clamp(Math.round(elapsedDays / totalDays * 100));
+            }
+
             function applyColor(input, val) {
                 const box = input.closest('.task-box');
                 if (!box) return;
@@ -2612,6 +2732,7 @@
             }
 
             function calculateProgress() {
+                refreshPlan();
                 let totalActual = 0;
 
                 progressInputs.forEach(inp => {
@@ -2654,18 +2775,19 @@
                 }
 
                 // Status (sama dengan Project::resolveStatus di server):
-                // CLOSE / CLOSE TERLAMBAT = ada Tanggal Aktual Selesai | ON TRACK = 100% | DELAYED = lewat due date ATAU tertinggal >= 5% dari planning
+                // CLOSED ON TIME / CLOSED DELAYED = ada Tanggal Aktual Selesai | 100% juga CLOSED ON TIME | DELAYED = lewat due date ATAU tertinggal >= 5% dari planning
                 // AT RISK = tertinggal 1-4% dari planning | LEADING = sisanya
                 const dueEl = document.querySelector('input[name="due_date"]');
+                const revisionEl = document.querySelector('input[name="due_date_revision"]');
+                const dueValue = revisionEl && revisionEl.value ? revisionEl.value : (dueEl ? dueEl.value : '');
                 const finEl = document.getElementById('input_actual_finish_date');
                 let daysLeft = null;
                 let finishedLate = false;
-                const parseD = (v) => { const dp = v.split('-'); return new Date(parseInt(dp[0], 10), parseInt(dp[1], 10) - 1, parseInt(dp[2], 10)); };
-                if (dueEl && dueEl.value) {
-                    const dueDay = parseD(dueEl.value);
+                if (dueValue) {
+                    const dueDay = parseDate(dueValue);
                     const today = new Date(); today.setHours(0, 0, 0, 0);
                     daysLeft = Math.round((dueDay - today) / 86400000);
-                    if (finEl && finEl.value) { finishedLate = parseD(finEl.value) > dueDay; }
+                    if (finEl && finEl.value) { finishedLate = parseDate(finEl.value) > dueDay; }
                 }
                 const hasFinish = !!(finEl && finEl.value);
                 const gapBehind = planVal - totalActual;
@@ -2673,11 +2795,11 @@
                 let statusLabel, badgeClass, progressClass;
 
                 if (hasFinish) {
-                    statusLabel = finishedLate ? 'CLOSE TERLAMBAT' : 'CLOSE';
+                    statusLabel = finishedLate ? 'CLOSED DELAYED' : 'CLOSED ON TIME';
                     badgeClass = finishedLate ? 'status-badge-closed-late' : 'status-badge-on-track';
                     progressClass = finishedLate ? 'bg-warning' : 'bg-success';
                 } else if (totalActual >= 100) {
-                    statusLabel = 'ON TRACK';
+                    statusLabel = 'CLOSED ON TIME';
                     badgeClass = 'status-badge-on-track';
                     progressClass = 'bg-success';
                 } else if (daysLeft === null) {
@@ -2717,6 +2839,13 @@
             if (inputPlan) inputPlan.addEventListener('input', calculateProgress);
             const dueDateInput = document.querySelector('input[name="due_date"]');
             if (dueDateInput) dueDateInput.addEventListener('change', calculateProgress);
+            const dueDateRevisionInput = document.querySelector('input[name="due_date_revision"]');
+            if (dueDateRevisionInput) {
+                dueDateRevisionInput.addEventListener('input', calculateProgress);
+                dueDateRevisionInput.addEventListener('change', calculateProgress);
+            }
+            const contractReviewInput = document.querySelector('input[name="contract_review"]');
+            if (contractReviewInput) contractReviewInput.addEventListener('change', calculateProgress);
             const finishDateInput = document.getElementById('input_actual_finish_date');
             if (finishDateInput) finishDateInput.addEventListener('change', calculateProgress);
 
@@ -2829,6 +2958,90 @@
             // Dipakai skrip jobdesk custom & Inspection Test Plan di bawah
             window.vsmDivTasks = { recalc: recalc, bindToggle: bindToggle, bindInput: bindInput };
             recalc('qaqc');
+        });
+    </script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const form = document.getElementById('form-update-project');
+            if (!form) { return; }
+
+            const steps = [
+                { id: 'engineering', label: 'Informasi Utama & Engineering' },
+                { id: 'procurement', label: 'Procurement' },
+                { id: 'ppic', label: 'PPIC' },
+                { id: 'production', label: 'Production' },
+                { id: 'finish', label: 'Finish Process' },
+                { id: 'qaqc', label: 'QA/QC' },
+                { id: 'additional', label: 'Informasi Lainnya' },
+            ];
+            const departmentSteps = {
+                engineering: 'engineering',
+                procurement: 'procurement',
+                ppic: 'ppic',
+                production: 'production',
+                qc_qa: 'finish',
+                qc: 'finish',
+                finishing: 'finish',
+                qaqc: 'qaqc',
+            };
+            const pageContent = form.querySelectorAll('[data-edit-step]');
+            const departmentCard = document.getElementById('department-progress-card');
+            const stepCount = document.getElementById('edit-step-count');
+            const stepTitle = document.getElementById('edit-step-title');
+            const previousButton = document.getElementById('edit-step-previous');
+            const nextButton = document.getElementById('edit-step-next');
+            const query = new URLSearchParams(window.location.search);
+            const requestedStep = query.get('step');
+            const requestedDepartment = query.get('department');
+            const startStep = requestedStep || departmentSteps[requestedDepartment] || 'engineering';
+            let currentIndex = Math.max(0, steps.findIndex(function (step) { return step.id === startStep; }));
+
+            function showStep(index, updateUrl) {
+                currentIndex = Math.max(0, Math.min(index, steps.length - 1));
+                const currentStep = steps[currentIndex];
+
+                pageContent.forEach(function (element) {
+                    element.classList.toggle('edit-step-hidden', element.getAttribute('data-edit-step') !== currentStep.id);
+                });
+                if (departmentCard) {
+                    departmentCard.classList.toggle('d-none', currentStep.id === 'additional');
+                }
+
+                stepCount.textContent = 'Halaman ' + (currentIndex + 1) + ' dari ' + steps.length;
+                stepTitle.textContent = currentStep.label;
+                previousButton.disabled = currentIndex === 0;
+                nextButton.disabled = currentIndex === steps.length - 1;
+
+                if (updateUrl) {
+                    const url = new URL(window.location.href);
+                    url.searchParams.set('step', currentStep.id);
+                    window.history.replaceState({}, '', url.toString());
+                    window.dispatchEvent(new Event('resize'));
+                }
+            }
+
+            previousButton.addEventListener('click', function () {
+                showStep(currentIndex - 1, true);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            });
+            nextButton.addEventListener('click', function () {
+                showStep(currentIndex + 1, true);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            });
+
+            form.addEventListener('invalid', function (event) {
+                const page = event.target.closest('[data-edit-step]');
+                if (!page || !page.classList.contains('edit-step-hidden')) { return; }
+
+                const invalidIndex = steps.findIndex(function (step) {
+                    return step.id === page.getAttribute('data-edit-step');
+                });
+                if (invalidIndex !== -1) {
+                    showStep(invalidIndex, true);
+                }
+            }, true);
+
+            showStep(currentIndex, false);
         });
     </script>
 @include('partials.motion', ['motionPage' => 'edit'])

@@ -63,7 +63,7 @@ class MaterialXlsx
         $r = 1;
         $this->put($r, 1, 'LAPORAN MATERIAL - ' . $project->project_name, self::S_TITLE);
         $r++;
-        $this->put($r, 1, 'Kode Proyek: ' . $project->project_code . '   |   Customer: ' . ($project->customer ?: '-'), self::S_META);
+        $this->put($r, 1, 'Project Number: ' . $project->project_code . '   |   Customer: ' . ($project->customer ?: '-'), self::S_META);
         $r++;
         $this->put($r, 1, 'Dicetak: ' . now()->format('d M Y H:i'), self::S_META);
         $r += 2;

@@ -100,7 +100,7 @@ class SCurve
             ['label' => 'QA/QC',                        'weight' => Project::QAQC_TOTAL,         'plan' => (int) $project->plan_qaqc,         'due' => $project->due_date_qaqc],
         ];
 
-        $projectDue = $project->due_date ? Carbon::parse($project->due_date)->startOfDay() : null;
+        $projectDue = $project->effective_due_date ? Carbon::parse($project->effective_due_date)->startOfDay() : null;
 
         foreach ($rows as &$row) {
             $due        = $row['due'] ? Carbon::parse($row['due'])->startOfDay() : $projectDue;
@@ -166,7 +166,7 @@ class SCurve
         $today = ($today ?? self::today())->copy()->startOfDay();
         $start = self::startDate($project);
         $divisions  = self::divisions($project);
-        $projectDue = $project->due_date ? Carbon::parse($project->due_date)->startOfDay() : null;
+        $projectDue = $project->effective_due_date ? Carbon::parse($project->effective_due_date)->startOfDay() : null;
 
         // ---------- Riwayat harian aktual ----------
         $byTask  = [];

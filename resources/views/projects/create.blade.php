@@ -35,7 +35,7 @@
                     <h6 class="fw-bold mb-3 text-success"><i class="bi bi-info-circle me-1"></i> Informasi Dasar Proyek</h6>
                     <div class="row g-3 form-2col">
                         <div class="col-md-6">
-                            <label class="form-label fw-semibold small">Kode Proyek <span class="text-danger">*</span></label>
+                            <label class="form-label fw-semibold small">Project Number <span class="text-danger">*</span></label>
                             <input type="text" name="project_code" class="form-control" placeholder="Contoh: 2601.GOS-003" value="{{ old('project_code') }}" required>
                         </div>
 
@@ -55,7 +55,7 @@
                         </div>
 
                         <div class="col-md-3">
-                            <label class="form-label fw-semibold small">Fabricator</label>
+                            <label class="form-label fw-semibold small">Entity</label>
                             <input type="text" name="fabricator" class="form-control" placeholder="Workshop / Subcon..." value="{{ old('fabricator') }}">
                         </div>
                     </div>
@@ -77,11 +77,6 @@
                         <div class="col-md-3">
                             <label class="form-label fw-semibold small">Due Date (Target Selesai) <span class="text-danger">*</span></label>
                             <input type="date" name="due_date" class="form-control" value="{{ old('due_date') }}" required>
-                        </div>
-
-                        <div class="col-md-3">
-                            <label class="form-label fw-semibold small">Delivery Date</label>
-                            <input type="date" name="delivery_date" class="form-control" value="{{ old('delivery_date') }}">
                         </div>
 
                         <div class="col-md-6">
