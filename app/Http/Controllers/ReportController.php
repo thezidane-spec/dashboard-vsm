@@ -78,16 +78,15 @@ class ReportController extends Controller
     // Label jobdesk divisi QA/QC (MDR & NDT, dipisah dari Finishing)
     public static array $qaqcLabels = [
         'task_material_inspection' => 'Material Incoming Check',
-        'task_qa_load_test'        => 'Material Dimension Check',
+        'task_qa_load_test'        => 'Dimension Inspection',
         'task_qa_another_test'     => 'Load Test',
         'task_qa_leak_test'        => 'Leak Test',
         'task_mdr' => 'MDR',
         'task_ndt' => 'NDT',
-        'task_welding_report'    => 'Welding Check',
-        'task_painting_report'   => 'Painting Check',
-        'task_galvanized_report' => 'Galvanized Report',
+        'task_welding_report'    => 'Welding Inspection',
+        'task_painting_report'   => 'Painting Inspection',
+        'task_galvanized_report' => 'Galvanized Inspection',
         'task_inspection_plan'   => 'Inspection Test Plan',
-        'task_inspection_customer' => 'Inspections by Customer',
     ];
 
     // ==========================================
@@ -285,7 +284,7 @@ class ReportController extends Controller
                     $taskCells[$taskKey] = null;
                     continue;
                 }
-                $taskCells[$taskKey] = max(0, min(100, (int) $project->$taskKey));
+                $taskCells[$taskKey] = max(0, min(100, $project->taskProgressValue($taskKey)));
             }
 
             $due    = $project->$dueAttr;
@@ -433,21 +432,21 @@ class ReportController extends Controller
             $productionCells = [];
             foreach ($productionTasks as $taskKey => $task) {
                 // Persen progress jobdesk itu (0-100), BUKAN bobotnya
-                $productionCells[$taskKey] = $project->isTaskEnabled($taskKey) ? max(0, min(100, (int) $project->$taskKey)) : null;
+                $productionCells[$taskKey] = $project->isTaskEnabled($taskKey) ? max(0, min(100, $project->taskProgressValue($taskKey))) : null;
             }
             $productionGroupPct = (int) $project->progress_production;
 
             // --- Kelompok Finishing (25%): checklist Packing..BAPP (9 job, data sama seperti report Finishing) ---
             $qcCells = [];
             foreach ($qcTasks as $taskKey => $task) {
-                $qcCells[$taskKey] = $project->isTaskEnabled($taskKey) ? max(0, min(100, (int) $project->$taskKey)) : null;
+                $qcCells[$taskKey] = $project->isTaskEnabled($taskKey) ? max(0, min(100, $project->taskProgressValue($taskKey))) : null;
             }
             $qcGroupPct = (int) $project->progress_qc;
 
             // --- Kelompok QA/QC (6%): MDR & NDT ---
             $qaqcCells = [];
             foreach ($qaqcTasks as $taskKey => $task) {
-                $qaqcCells[$taskKey] = $project->isTaskEnabled($taskKey) ? max(0, min(100, (int) $project->$taskKey)) : null;
+                $qaqcCells[$taskKey] = $project->isTaskEnabled($taskKey) ? max(0, min(100, $project->taskProgressValue($taskKey))) : null;
             }
             $qaqcGroupPct = (int) $project->progress_qaqc;
 

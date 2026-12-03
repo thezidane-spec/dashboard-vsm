@@ -236,7 +236,9 @@
             background: transparent;
             color: #64748b;
         }
-        .task-late-badge { margin-bottom: 8px; display: inline-flex; align-items: center; gap: 4px; font-size: .7rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; white-space: nowrap; border: 1px solid transparent; }
+        .task-late-badge { margin-bottom: 8px; display: inline-flex; align-items: flex-start; gap: 4px; max-width: 100%; font-size: .7rem; font-weight: 700; line-height: 1.35; padding: 3px 8px; border-radius: 999px; white-space: normal; vertical-align: top; border: 1px solid transparent; }
+        .task-late-badge i { flex: 0 0 auto; margin-top: 1px; }
+        .task-late-text { min-width: 0; overflow-wrap: anywhere; }
         .task-late-danger { background: #fee2e2; color: #b91c1c; border-color: #fecaca; }
         .task-late-warning { background: #fef3c7; color: #b45309; border-color: #fde68a; }
         .task-late-success { background: #dcfce7; color: #15803d; border-color: #bbf7d0; }
@@ -284,6 +286,10 @@
             border-radius: 20px;
             border: 1px solid #a7f3d0;
         }
+
+        .task-sort-mode [data-task-order-edit] { cursor: grab; }
+        .task-sort-mode [data-task-order-edit]:active { cursor: grabbing; }
+        .task-order-dragging { opacity: .4; }
 
         .status-badge-on-track { background: #d1fae5; color: #065f46; border: 1.5px solid #a7f3d0; }
         .status-badge-leading { background: #1e3a8a; color: #ffffff; border: 1.5px solid #1e40af; }
@@ -604,6 +610,7 @@
                     @php
                         $engActive       = $project->activeEngineeringTasks();
                         $engTotalCount   = count(\App\Models\Project::$engineeringTasks);
+                        $engTaskInfo     = $project->orderedTaskInfo('engineering', \App\Models\Project::$engineeringTaskInfo);
                     @endphp
                     <div class="division-title-bar">
                         <div class="d-flex align-items-center gap-3 flex-wrap">
@@ -614,10 +621,10 @@
                                 <button class="btn btn-sm btn-outline-success dropdown-toggle fw-semibold" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">
                                     <i class="bi bi-list-check me-1"></i> Jobdesk (<span id="engTaskCount">{{ count($engActive) }}</span>/{{ $engTotalCount }})
                                 </button>
-                                <ul class="dropdown-menu shadow border-0 p-2" style="min-width: 290px;">
+                                <ul class="dropdown-menu shadow border-0 p-2" style="min-width: 290px;" data-dd-menu="engineering">
                                     <li class="px-2 pb-2 small text-muted">Centang jobdesk yang diperlukan proyek ini. Bobot jobdesk yang tersisa dibagi ulang otomatis (total tetap 10%).</li>
-                                    @foreach(\App\Models\Project::$engineeringTaskInfo as $engKey => $engInfo)
-                                        <li>
+                                    @foreach($engTaskInfo as $engKey => $engInfo)
+                                        <li data-dd-item="{{ $engKey }}">
                                             <label class="dropdown-item d-flex align-items-center justify-content-between gap-3 rounded-2" style="{{ $canEditEngineering ? 'cursor: pointer;' : 'cursor: not-allowed; opacity: 0.7;' }}">
                                                 <span>{{ $engInfo['name'] }}</span>
                                                 <input type="checkbox" class="form-check-input eng-task-toggle m-0" name="engineering_tasks_enabled[]" value="{{ $engKey }}" {{ $project->isEngineeringTaskEnabled($engKey) ? 'checked' : '' }} {{ !$canEditEngineering ? 'disabled' : '' }}>
@@ -653,7 +660,7 @@
                         </div>
                     </div>
                     @include('projects.partials.late-summary', ['division' => 'engineering', 'info' => \App\Models\Project::$engineeringTaskInfo])
-                    <div class="row g-3 task-row-2">
+                    <div class="row g-3 task-row-2" data-task-sort-grid="engineering">
                         <div class="col-md-4 {{ $project->isEngineeringTaskEnabled('task_drawing_ga') ? '' : 'd-none' }}" data-eng-task="task_drawing_ga">
                             <label class="task-box d-block {{ !$canEditEngineering ? 'disabled-box' : '' }}" for="task_drawing_ga">
                                 @php
@@ -1075,6 +1082,9 @@
                             </label>
                         </div>
                     </div>
+                    @if($canEditEngineering)
+                        @include('projects.partials.task-order-controls', ['division' => 'engineering', 'taskKeys' => array_keys($engTaskInfo)])
+                    @endif
                 @include('projects.partials.division-problem', ['division' => 'engineering', 'canInput' => $canEditEngineering])
                 </div>
 
@@ -1110,8 +1120,9 @@
                         </div>
                     </div>
                     @include('projects.partials.late-summary', ['division' => 'procurement', 'info' => \App\Models\Project::$procurementTaskInfo])
-                    <div class="row g-3 task-row-2">
-                        <div class="col-md-4">
+                    @php $procurementTaskInfo = $project->orderedTaskInfo('procurement', \App\Models\Project::$procurementTaskInfo); @endphp
+                    <div class="row g-3 task-row-2" data-task-sort-grid="procurement">
+                        <div class="col-md-4" data-task-sort-card="task_main_material">
                             <label class="task-box d-block {{ !$canEditProcurement ? 'disabled-box' : '' }}" for="task_main_material">
                                 {{-- Otomatis dari persentase barang datang (Detail Material); tidak diisi manual --}}
                                 @php $pct_task_main_material = $materialSummary['progress']; @endphp
@@ -1158,7 +1169,7 @@
                                 </div>
                             </label>
                         </div>
-                        <div class="col-md-4">
+                        <div class="col-md-4" data-task-sort-card="task_secondary_material">
                             <label class="task-box d-block {{ !$canEditProcurement ? 'disabled-box' : '' }}" for="task_secondary_material">
                                 @php $pct_task_secondary_material = (int) round($project->task_secondary_material); @endphp
                                 @if(!$canEditProcurement)
@@ -1215,7 +1226,7 @@
                                 </div>
                             </label>
                         </div>
-                        <div class="col-md-4">
+                        <div class="col-md-4" data-task-sort-card="task_painting_material">
                             <label class="task-box d-block {{ !$canEditProcurement ? 'disabled-box' : '' }}" for="task_painting_material">
                                 @php $pct_task_painting_material = (int) round($project->task_painting_material); @endphp
                                 @if(!$canEditProcurement)
@@ -1273,6 +1284,9 @@
                             </label>
                         </div>
                     </div>
+                    @if($canEditProcurement)
+                        @include('projects.partials.task-order-controls', ['division' => 'procurement', 'taskKeys' => array_keys($procurementTaskInfo)])
+                    @endif
                     @include('projects.partials.weight-card', [
                         'anchor' => 'procurement-weight',
                         'title' => 'Tonase Total Material',
@@ -2520,7 +2534,7 @@
                         <label class="form-label-custom" for="customTaskDesc">Deskripsi</label>
                         <textarea id="customTaskDesc" class="form-control-custom" rows="3" maxlength="300" placeholder="Penjelasan singkat jobdesk ini"></textarea>
                     </div>
-                    <div class="small text-muted">Jobdesk baru punya Start Date, Due Date, Tanggal Update, dan persen progress seperti jobdesk lain. Bobot QA/QC tetap 6% (dibagi rata).</div>
+                    <div class="small text-muted">Jobdesk baru tersedia untuk semua project dan otomatis aktif di project yang sudah ada setelah disimpan. Progress, tanggal, dan pengaturan aktif tetap tersimpan per project. Bobot QA/QC tetap 6% (dibagi rata).</div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
@@ -2614,7 +2628,14 @@
                     col.querySelector('[data-cf="desc"]').value = descEl.value.trim();
                     col.querySelector('[data-cf-text="name"]').textContent = name;
                     col.querySelector('[data-cf-text="desc"]').textContent = descEl.value.trim();
+                    const orderButton = col.querySelector('[data-task-order-edit]');
+                    if (orderButton && grid.classList.contains('task-sort-mode')) {
+                        orderButton.draggable = true;
+                        orderButton.innerHTML = '<i class="bi bi-grip-vertical"></i>';
+                        orderButton.title = 'Seret untuk mengubah urutan';
+                    }
                     grid.appendChild(col);
+                    document.dispatchEvent(new CustomEvent('taskorder:sync', { detail: { grid: grid } }));
 
                     // Item di dropdown "Jobdesk" (dicentang = aktif)
                     const li = document.createElement('li');
@@ -2665,6 +2686,7 @@
                     if (li) { li.remove(); }
                     target.remove();
                     target = null;
+                    document.dispatchEvent(new CustomEvent('taskorder:sync', { detail: { grid: grid } }));
                     bump(-1);
                     // Pengaman: minimal satu jobdesk aktif
                     if (!document.querySelector('.div-task-toggle[data-division="qaqc"]:checked')) {
@@ -2678,6 +2700,167 @@
         });
     </script>
 
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            document.querySelectorAll('[data-task-sort-grid]').forEach(function (grid) {
+                const division = grid.getAttribute('data-task-sort-grid');
+                const controls = document.querySelector('[data-task-order-controls="' + division + '"]');
+                if (!controls) { return; }
+
+                const orderFields = controls.querySelector('[data-task-order-fields]');
+                const doneButton = controls.querySelector('[data-task-order-done]');
+                const menu = document.querySelector('[data-dd-menu="' + division + '"]');
+                if (!orderFields || !doneButton) { return; }
+
+                let sorting = false;
+                let orderChanged = false;
+                let draggedCard = null;
+
+                function taskCards() {
+                    return Array.from(grid.children).filter(function (element) {
+                        return element.matches('[data-task-sort-card], [data-div-task], [data-eng-task]');
+                    });
+                }
+
+                function taskKey(card) {
+                    return card.getAttribute('data-task-sort-card')
+                        || card.getAttribute('data-div-task')
+                        || card.getAttribute('data-eng-task');
+                }
+
+                function ensureOrderButtons() {
+                    taskCards().forEach(function (card) {
+                        if (card.querySelector('[data-task-order-edit]')) { return; }
+                        const badge = card.querySelector('.eng-weight-badge, .badge-weight-custom');
+                        if (!badge) { return; }
+                        const button = document.createElement('button');
+                        button.type = 'button';
+                        button.className = 'btn btn-sm btn-outline-secondary task-order-edit';
+                        button.setAttribute('data-task-order-edit', '');
+                        button.title = 'Ubah urutan jobdesk';
+                        button.setAttribute('aria-label', button.title);
+                        button.draggable = false;
+                        button.innerHTML = '<i class="bi bi-pencil-square"></i>';
+                        badge.after(button);
+                    });
+                }
+
+                function applyOrder(keys) {
+                    const cards = taskCards();
+                    const cardMap = new Map(cards.map(function (card) { return [taskKey(card), card]; }));
+                    keys.forEach(function (key) {
+                        const card = cardMap.get(key);
+                        if (card) {
+                            grid.appendChild(card);
+                            cardMap.delete(key);
+                        }
+                    });
+                    cardMap.forEach(function (card) { grid.appendChild(card); });
+                    if (menu) {
+                        const menuItems = new Map(Array.from(menu.querySelectorAll('[data-dd-item]')).map(function (item) {
+                            return [item.getAttribute('data-dd-item'), item];
+                        }));
+                        keys.forEach(function (key) {
+                            const item = menuItems.get(key);
+                            if (item) { menu.appendChild(item); }
+                        });
+                    }
+                }
+
+                function syncOrder() {
+                    const keys = taskCards().map(taskKey).filter(Boolean);
+                    orderFields.replaceChildren();
+                    keys.forEach(function (key) {
+                        const input = document.createElement('input');
+                        input.type = 'hidden';
+                        input.name = 'task_grid_order[' + division + '][]';
+                        input.value = key;
+                        input.disabled = !orderChanged;
+                        orderFields.appendChild(input);
+                    });
+                    applyOrder(keys);
+                }
+
+                function setSorting(enabled) {
+                    sorting = enabled;
+                    if (enabled) {
+                        orderChanged = true;
+                        orderFields.querySelectorAll('input').forEach(function (input) {
+                            input.disabled = false;
+                        });
+                    }
+                    grid.classList.toggle('task-sort-mode', enabled);
+                    controls.classList.toggle('d-none', !enabled);
+                    grid.querySelectorAll('[data-task-order-edit]').forEach(function (button) {
+                        button.draggable = enabled;
+                        button.title = enabled ? 'Seret untuk mengubah urutan' : 'Ubah urutan jobdesk';
+                        button.setAttribute('aria-label', button.title);
+                        button.innerHTML = enabled
+                            ? '<i class="bi bi-grip-vertical"></i>'
+                            : '<i class="bi bi-pencil-square"></i>';
+                    });
+                }
+
+                ensureOrderButtons();
+                applyOrder(Array.from(orderFields.querySelectorAll('input')).map(function (input) { return input.value; }));
+
+                grid.addEventListener('click', function (event) {
+                    const button = event.target.closest('[data-task-order-edit]');
+                    if (!button) { return; }
+                    event.preventDefault();
+                    event.stopPropagation();
+                    if (!sorting) { setSorting(true); }
+                });
+
+                doneButton.addEventListener('click', function () {
+                    setSorting(false);
+                    syncOrder();
+                });
+
+                grid.addEventListener('dragstart', function (event) {
+                    const handle = event.target.closest('[data-task-order-edit]');
+                    if (!sorting || !handle) {
+                        event.preventDefault();
+                        return;
+                    }
+                    draggedCard = handle.closest('[data-task-sort-card], [data-div-task], [data-eng-task]');
+                    if (!draggedCard) { return; }
+                    draggedCard.classList.add('task-order-dragging');
+                    event.dataTransfer.effectAllowed = 'move';
+                    event.dataTransfer.setData('text/plain', taskKey(draggedCard));
+                });
+
+                grid.addEventListener('dragover', function (event) {
+                    if (!sorting || !draggedCard) { return; }
+                    const target = event.target.closest('[data-task-sort-card], [data-div-task], [data-eng-task]');
+                    if (!target || target.parentElement !== grid || target === draggedCard) { return; }
+                    event.preventDefault();
+                    const bounds = target.getBoundingClientRect();
+                    if (event.clientX > bounds.left + bounds.width / 2) {
+                        if (target.nextElementSibling !== draggedCard) { target.after(draggedCard); }
+                    } else if (target.previousElementSibling !== draggedCard) {
+                        target.before(draggedCard);
+                    }
+                });
+
+                grid.addEventListener('drop', function (event) {
+                    if (!sorting || !draggedCard) { return; }
+                    event.preventDefault();
+                    syncOrder();
+                });
+
+                grid.addEventListener('dragend', function () {
+                    if (draggedCard) { draggedCard.classList.remove('task-order-dragging'); }
+                    draggedCard = null;
+                    syncOrder();
+                });
+
+                document.addEventListener('taskorder:sync', function (event) {
+                    if (event.detail && event.detail.grid === grid) { syncOrder(); }
+                });
+            });
+        });
+    </script>
 
     <!-- SCRIPT 1: LOGIKA KALKULASI INTERAKTIF PROGRESS & WARNA (Merah 0-50% / Kuning 51-99% / Hijau 100%) -->
     <script>
@@ -3042,6 +3225,189 @@
             }, true);
 
             showStep(currentIndex, false);
+        });
+    </script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            document.querySelectorAll('[data-ppic-multi-card]').forEach(function (card) {
+                const canEdit = card.getAttribute('data-can-edit') === '1';
+                const countInput = card.querySelector('.ppic-item-count');
+                const list = card.querySelector('.ppic-item-list');
+                const options = card.querySelector('.ppic-item-options');
+                const dropdown = card.querySelector('.ppic-item-dropdown');
+                const selectButton = card.querySelector('.ppic-item-select');
+                const averageDisplay = card.querySelector('.ppic-item-average');
+                const aggregate = card.querySelector('.progress-input');
+                const itemLabel = selectButton.textContent.trim();
+                let selectedIndex = 0;
+
+                function itemName(index) {
+                    return itemLabel.replace(/\d+$/, String(index + 1));
+                }
+
+                function addOption(index) {
+                    const item = document.createElement('li');
+                    const button = document.createElement('button');
+                    button.type = 'button';
+                    button.className = 'dropdown-item ppic-item-option';
+                    button.dataset.itemIndex = String(index);
+                    button.textContent = itemName(index);
+                    item.appendChild(button);
+                    options.appendChild(item);
+                }
+
+                function addPane(index) {
+                    const template = card.querySelector('.ppic-item-template');
+                    if (!template) { return; }
+                    const pane = template.content.firstElementChild.cloneNode(true);
+                    pane.innerHTML = pane.innerHTML.replace(/__INDEX__/g, String(index));
+                    pane.dataset.itemIndex = String(index);
+                    const number = pane.querySelector('.ppic-item-number');
+                    if (number) { number.textContent = String(index + 1); }
+                    list.appendChild(pane);
+                }
+
+                function updateAverage(count) {
+                    let total = 0;
+                    for (let index = 0; index < count; index++) {
+                        const pane = list.querySelector('.ppic-item-pane[data-item-index="' + index + '"]');
+                        const input = pane && pane.querySelector('.ppic-item-progress');
+                        total += input ? Math.max(0, Math.min(100, parseFloat(input.value) || 0)) : 0;
+                    }
+                    const average = count > 0 ? total / count : 0;
+                    aggregate.value = average.toFixed(2);
+                    if (averageDisplay) {
+                        averageDisplay.classList.toggle('d-none', count <= 1);
+                        const value = averageDisplay.querySelector('span');
+                        if (value) { value.textContent = average.toFixed(2).replace('.', ',') + '%'; }
+                    }
+                    aggregate.dispatchEvent(new Event('input', { bubbles: true }));
+                    aggregate.dispatchEvent(new Event('change', { bubbles: true }));
+                }
+
+                function updateCard() {
+                    let count = parseInt(countInput.value, 10);
+                    if (!Number.isFinite(count)) { count = 1; }
+                    count = Math.max(1, Math.min(50, count));
+                    countInput.value = String(count);
+
+                    for (let index = 0; index < count; index++) {
+                        if (!list.querySelector('.ppic-item-pane[data-item-index="' + index + '"]')) {
+                            addPane(index);
+                        }
+                        if (!options.querySelector('[data-item-index="' + index + '"]')) {
+                            addOption(index);
+                        }
+                    }
+                    Array.from(options.querySelectorAll('.ppic-item-option')).forEach(function (button) {
+                        if (parseInt(button.dataset.itemIndex, 10) >= count) {
+                            button.closest('li').remove();
+                        }
+                    });
+                    if (selectedIndex >= count) { selectedIndex = 0; }
+
+                    list.querySelectorAll('.ppic-item-pane').forEach(function (pane) {
+                        const index = parseInt(pane.dataset.itemIndex, 10);
+                        const active = index < count;
+                        pane.hidden = !active;
+                        pane.classList.toggle('d-none', !active || index !== selectedIndex);
+                        pane.querySelectorAll('input').forEach(function (input) {
+                            input.disabled = !canEdit || !active;
+                        });
+                    });
+                    options.querySelectorAll('.ppic-item-option').forEach(function (button) {
+                        button.classList.toggle('active', parseInt(button.dataset.itemIndex, 10) === selectedIndex);
+                    });
+                    selectButton.textContent = itemName(selectedIndex);
+                    dropdown.classList.toggle('d-none', count <= 1);
+                    updateAverage(count);
+                }
+
+                countInput.addEventListener('input', updateCard);
+                countInput.addEventListener('change', updateCard);
+                list.addEventListener('input', function (event) {
+                    if (event.target.classList.contains('ppic-item-progress')) {
+                        updateAverage(parseInt(countInput.value, 10) || 1);
+                    }
+                });
+                options.addEventListener('click', function (event) {
+                    const button = event.target.closest('.ppic-item-option');
+                    if (!button) { return; }
+                    selectedIndex = parseInt(button.dataset.itemIndex, 10);
+                    updateCard();
+                });
+                updateCard();
+            });
+        });
+    </script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            document.querySelectorAll('[data-qaqc-multi-card]').forEach(function (card) {
+                const canEdit = card.getAttribute('data-can-edit') === '1';
+                const modeSelect = card.querySelector('.qaqc-item-mode');
+                const dropdown = card.querySelector('.qaqc-audience-dropdown');
+                const selectButton = card.querySelector('.qaqc-audience-select');
+                const averageDisplay = card.querySelector('.qaqc-item-average');
+                const aggregate = card.querySelector('.progress-input');
+                let selectedAudience = modeSelect.value === 'customer' ? 'customer' : 'internal';
+
+                function updateCard() {
+                    const mode = modeSelect.value;
+                    if (mode !== 'both') { selectedAudience = mode; }
+
+                    const activeAudiences = mode === 'both'
+                        ? ['internal', 'customer']
+                        : [mode];
+                    let total = 0;
+                    activeAudiences.forEach(function (audience) {
+                        const pane = card.querySelector('.qaqc-item-pane[data-audience="' + audience + '"]');
+                        const input = pane && pane.querySelector('.qaqc-item-progress');
+                        total += input ? Math.max(0, Math.min(100, parseFloat(input.value) || 0)) : 0;
+                    });
+                    const average = total / activeAudiences.length;
+                    aggregate.value = average.toFixed(2);
+                    averageDisplay.classList.toggle('d-none', mode !== 'both');
+                    const averageValue = averageDisplay.querySelector('span');
+                    if (averageValue) {
+                        averageValue.textContent = average.toFixed(2).replace('.', ',') + '%';
+                    }
+
+                    dropdown.classList.toggle('d-none', mode !== 'both');
+                    selectButton.textContent = selectedAudience === 'customer' ? 'By Customer' : 'Internal';
+                    card.querySelectorAll('.qaqc-audience-option').forEach(function (button) {
+                        button.classList.toggle('active', button.dataset.audience === selectedAudience);
+                    });
+
+                    card.querySelectorAll('.qaqc-item-pane').forEach(function (pane) {
+                        const audience = pane.dataset.audience;
+                        const visible = mode === 'both'
+                            ? audience === selectedAudience
+                            : audience === mode;
+                        pane.hidden = !visible;
+                        pane.classList.toggle('d-none', !visible);
+                        pane.querySelectorAll('input').forEach(function (input) {
+                            input.disabled = !canEdit || !activeAudiences.includes(audience);
+                        });
+                    });
+
+                    aggregate.dispatchEvent(new Event('input', { bubbles: true }));
+                    aggregate.dispatchEvent(new Event('change', { bubbles: true }));
+                }
+
+                modeSelect.addEventListener('change', updateCard);
+                card.addEventListener('input', function (event) {
+                    if (event.target.classList.contains('qaqc-item-progress')) {
+                        updateCard();
+                    }
+                });
+                card.querySelector('.qaqc-audience-options').addEventListener('click', function (event) {
+                    const button = event.target.closest('.qaqc-audience-option');
+                    if (!button) { return; }
+                    selectedAudience = button.dataset.audience;
+                    updateCard();
+                });
+                updateCard();
+            });
         });
     </script>
 @include('partials.motion', ['motionPage' => 'edit'])

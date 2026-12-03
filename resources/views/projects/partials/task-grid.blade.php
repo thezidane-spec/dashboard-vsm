@@ -1,15 +1,17 @@
 {{-- Kartu jobdesk satu divisi/tahap. Param: $division, $info (task_key => [name,desc]), $canEdit --}}
 @php
+    $info    = $project->orderedTaskInfo($division, $info);
     $gBase   = $project->divisionBase($division);
     $gActive = $project->activeTasks($division);
     $fmtW    = fn($w) => rtrim(rtrim(number_format($w, 2), '0'), '.');
 @endphp
-<div class="row g-3 div-task-grid" data-division-grid="{{ $division }}" data-total-weight="{{ $project->divisionTotalWeight($division) }}">
+<div class="row g-3 div-task-grid" data-division-grid="{{ $division }}" data-task-sort-grid="{{ $division }}" data-total-weight="{{ $project->divisionTotalWeight($division) }}">
     @foreach($info as $taskKey => $taskInfo)
         @if(!empty($taskInfo['custom']))
             @include('projects.partials.task-card-custom', [
                 'cId' => substr($taskKey, strlen('task_custom_')), 'cKey' => $taskKey, 'cName' => $taskInfo['name'], 'cDesc' => $taskInfo['desc'],
                 'cEnabled' => array_key_exists($taskKey, $gActive), 'cWeight' => $gActive[$taskKey] ?? $gBase[$taskKey],
+                'cGlobal' => !empty($taskInfo['global']),
             ])
             @continue
         @endif
@@ -24,7 +26,27 @@
             $updA    = "last_update_{$taskKey}";
             $startA  = "start_date_{$taskKey}";
         @endphp
-        <div class="col-md-4 {{ $visible ? '' : 'd-none' }}" data-div-task="{{ $taskKey }}" data-division="{{ $division }}" @if($isItp && $itpStatus === 'na') data-na="1" @endif>
+        @if(in_array($taskKey, \App\Models\Project::PPIC_MULTI_ITEM_TASKS, true))
+            @include('projects.partials.task-card-ppic-multi', [
+                'taskKey' => $taskKey,
+                'taskInfo' => $taskInfo,
+                'canEdit' => $canEdit,
+                'enabled' => $enabled,
+                'visible' => $visible,
+            ])
+            @continue
+        @endif
+        @if(in_array($taskKey, \App\Models\Project::QAQC_MULTI_ITEM_TASKS, true))
+            @include('projects.partials.task-card-qaqc-multi', [
+                'taskKey' => $taskKey,
+                'taskInfo' => $taskInfo,
+                'canEdit' => $canEdit,
+                'enabled' => $enabled,
+                'visible' => $visible,
+            ])
+            @continue
+        @endif
+        <div class="col-md-4 {{ $visible ? '' : 'd-none' }}" data-div-task="{{ $taskKey }}" data-task-sort-card="{{ $taskKey }}" data-division="{{ $division }}" @if($isItp && $itpStatus === 'na') data-na="1" @endif>
             <label class="task-box d-block {{ !$canEdit ? 'disabled-box' : '' }}" for="{{ $taskKey }}">
                 @if(!$canEdit)
                     @unless($isItp)<input type="hidden" name="progress_{{ $taskKey }}" value="{{ $pct }}">@endunless
@@ -36,7 +58,14 @@
                         <div class="fw-bold">{{ $taskInfo['name'] }}</div>
                         <p class="small text-muted m-0">{{ $taskInfo['desc'] }}</p>
                     </div>
-                    <span class="badge-weight-custom flex-shrink-0 div-weight-badge" data-base-weight="{{ $gBase[$taskKey] }}">+{{ $fmtW($gActive[$taskKey] ?? $gBase[$taskKey]) }}%</span>
+                    <div class="d-flex align-items-center gap-1 flex-shrink-0">
+                        <span class="badge-weight-custom div-weight-badge" data-base-weight="{{ $gBase[$taskKey] }}">+{{ $fmtW($gActive[$taskKey] ?? $gBase[$taskKey]) }}%</span>
+                        @if($canEdit)
+                            <button type="button" class="btn btn-sm btn-outline-secondary task-order-edit" data-task-order-edit title="Ubah urutan jobdesk" aria-label="Ubah urutan jobdesk" draggable="false">
+                                <i class="bi bi-pencil-square"></i>
+                            </button>
+                        @endif
+                    </div>
                 </div>
                 @if($isItp)
                     {{-- Inspection Test Plan: status Open / Close / N/A (tanpa input persen) --}}
@@ -79,3 +108,6 @@
         </div>
     @endforeach
 </div>
+@if($canEdit)
+    @include('projects.partials.task-order-controls', ['division' => $division, 'taskKeys' => array_keys($info)])
+@endif

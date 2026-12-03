@@ -1,5 +1,6 @@
 {{-- Dropdown "Jobdesk" per divisi/tahap. Param: $division (ppic|preparation|main_production|finishing|qaqc), $info (task_key => [name,desc]), $canEdit --}}
 @php
+    $info = $project->orderedTaskInfo($division, $info);
     $ddBase   = $project->divisionBase($division);
     $ddActive = $project->activeTasks($division);
     $ddTotal  = $project->divisionTotalWeight($division);

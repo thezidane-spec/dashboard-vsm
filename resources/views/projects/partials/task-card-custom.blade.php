@@ -1,6 +1,7 @@
 {{-- Kartu jobdesk CUSTOM QA/QC (nama & deskripsi diinput manual). Param: $cId, $cKey, $cName, $cDesc, $cEnabled, $cWeight, $canEdit, $project; $cTemplate = true untuk template JS --}}
 @php
     $cTemplate = $cTemplate ?? false;
+    $cGlobal = $cGlobal ?? false;
     $cPct   = $cTemplate ? 0 : (int) $project->$cKey;
     $cStart = $cTemplate ? null : $project->{'start_date_' . $cKey};
     $cDue   = $cTemplate ? null : $project->{'due_date_' . $cKey};
@@ -8,7 +9,7 @@
     $cFmtW  = rtrim(rtrim(number_format((float) $cWeight, 2), '0'), '.');
     $cName_ = "custom_tasks[{$cId}]";
 @endphp
-<div class="col-md-4 {{ $cEnabled ? '' : 'd-none' }}" data-div-task="{{ $cKey }}" data-division="qaqc" data-custom-task="{{ $cId }}">
+<div class="col-md-4 {{ $cEnabled ? '' : 'd-none' }}" data-div-task="{{ $cKey }}" data-task-sort-card="{{ $cKey }}" data-division="qaqc" data-custom-task="{{ $cId }}">
     <div class="task-box d-block {{ !$canEdit ? 'disabled-box' : '' }}">
         <input type="hidden" name="{{ $cName_ }}[name]" value="{{ $cName }}" data-cf="name">
         <input type="hidden" name="{{ $cName_ }}[desc]" value="{{ $cDesc }}" data-cf="desc">
@@ -21,9 +22,14 @@
                 <div class="fw-bold"><span data-cf-text="name">{{ $cName }}</span> <span class="badge bg-info-subtle text-info border border-info-subtle align-middle" style="font-size:.62rem;">CUSTOM</span></div>
                 <p class="small text-muted m-0" data-cf-text="desc">{{ $cDesc }}</p>
             </div>
-            <div class="d-flex flex-column align-items-end gap-1 flex-shrink-0">
+            <div class="d-flex align-items-center gap-1 flex-shrink-0">
                 <span class="badge-weight-custom div-weight-badge" data-base-weight="{{ \App\Models\Project::CUSTOM_BASE_WEIGHT }}">+{{ $cFmtW }}%</span>
                 @if($canEdit)
+                    <button type="button" class="btn btn-sm btn-outline-secondary task-order-edit" data-task-order-edit title="Ubah urutan jobdesk" aria-label="Ubah urutan jobdesk" draggable="false">
+                        <i class="bi bi-pencil-square"></i>
+                    </button>
+                @endif
+                @if($canEdit && !$cGlobal)
                     <button type="button" class="btn btn-sm btn-link text-danger p-0 custom-task-remove" title="Hapus jobdesk ini"><i class="bi bi-trash3"></i></button>
                 @endif
             </div>

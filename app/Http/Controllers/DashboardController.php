@@ -6,6 +6,7 @@ use App\Models\Project;
 use App\Models\ProjectIssue;
 use App\Models\ActivityLog;
 use App\Models\DailyReport;
+use App\Models\QaqcTaskCatalog;
 use Illuminate\Http\Request;
 
 class DashboardController extends Controller
@@ -202,6 +203,12 @@ class DashboardController extends Controller
         ] as $taskKey) {
             $rules["progress_{$taskKey}"] = 'nullable|integer|min:0|max:100';
         }
+        foreach (Project::PPIC_MULTI_ITEM_TASKS as $taskKey) {
+            $rules["progress_{$taskKey}"] = 'nullable|numeric|min:0|max:100';
+        }
+        foreach (Project::QAQC_MULTI_ITEM_TASKS as $taskKey) {
+            $rules["progress_{$taskKey}"] = 'nullable|numeric|min:0|max:100';
+        }
 
         // Due Date & Tanggal Update PER JOB, khusus Divisi Engineering (supaya update progress lebih
         // fleksibel per item, bukan cuma satu Due Date untuk seluruh divisi)
@@ -251,7 +258,7 @@ class DashboardController extends Controller
         $rules['start_date_task_main_material'] = 'nullable|date';
 
         // Divisi QA/QC (MDR & NDT)
-        $qaqcTaskKeys = ['task_mdr', 'task_ndt', 'task_material_inspection', 'task_qa_load_test', 'task_qa_another_test', 'task_qa_leak_test', 'task_welding_report', 'task_painting_report', 'task_galvanized_report', 'task_inspection_plan', 'task_inspection_customer'];
+        $qaqcTaskKeys = ['task_mdr', 'task_ndt', 'task_material_inspection', 'task_qa_load_test', 'task_qa_another_test', 'task_qa_leak_test', 'task_welding_report', 'task_painting_report', 'task_galvanized_report', 'task_inspection_plan'];
         foreach (array_merge($finishingTaskKeys, $qaqcTaskKeys) as $taskKey) {
             $rules["due_date_{$taskKey}"]    = 'nullable|date';
             $rules["last_update_{$taskKey}"] = 'nullable|date';
@@ -270,6 +277,41 @@ class DashboardController extends Controller
             $rules["due_date_{$taskKey}"]    = 'nullable|date';
             $rules["last_update_{$taskKey}"] = 'nullable|date';
             $rules["start_date_{$taskKey}"]  = 'nullable|date';
+        }
+        if (in_array($role, ['admin', 'ppic'], true)) {
+            $rules['ppic_items'] = 'sometimes|array';
+            foreach (Project::PPIC_MULTI_ITEM_TASKS as $taskKey) {
+                $field = "ppic_items.{$taskKey}";
+                $rules[$field] = 'sometimes|array';
+                $rules["{$field}.count"] = 'required_with:' . $field . '|integer|min:1|max:' . Project::PPIC_MULTI_ITEM_LIMIT;
+                $rules["{$field}.items"] = 'required_with:' . $field . '|array|max:' . Project::PPIC_MULTI_ITEM_LIMIT;
+                $rules["{$field}.items.*.progress"] = 'required|integer|min:0|max:100';
+                foreach (['start_date', 'due_date', 'last_update'] as $dateField) {
+                    $rules["{$field}.items.*.{$dateField}"] = 'nullable|date';
+                }
+            }
+        }
+        if (in_array($role, ['admin', 'ppic', 'qc_qa'], true)) {
+            $rules['qaqc_items'] = 'sometimes|array';
+            foreach (Project::QAQC_MULTI_ITEM_TASKS as $taskKey) {
+                $field = "qaqc_items.{$taskKey}";
+                $rules[$field] = 'sometimes|array';
+                $rules["{$field}.mode"] = 'required_with:' . $field . '|in:' . implode(',', array_keys(Project::QAQC_ITEM_MODES));
+                $rules["{$field}.items"] = 'sometimes|array';
+                foreach (['internal', 'customer'] as $audience) {
+                    $audienceField = "{$field}.items.{$audience}";
+                    $rules[$audienceField] = 'sometimes|array';
+                    $rules["{$audienceField}.progress"] = "required_if:{$field}.mode,{$audience},both|integer|min:0|max:100";
+                    foreach (['start_date', 'due_date', 'last_update'] as $dateField) {
+                        $rules["{$audienceField}.{$dateField}"] = 'nullable|date';
+                    }
+                }
+            }
+        }
+        if (in_array($role, ['admin', 'ppic', 'production', 'qc_qa', 'engineering', 'procurement'], true)) {
+            $rules['task_grid_order'] = 'sometimes|array';
+            $rules['task_grid_order.*'] = 'sometimes|array';
+            $rules['task_grid_order.*.*'] = 'string|max:150';
         }
 
         if (in_array($role, ['admin', 'ppic'])) {
@@ -381,7 +423,6 @@ class DashboardController extends Controller
             'task_welding_report'     => 'qc_qa',
             'task_painting_report'    => 'qc_qa',
             'task_galvanized_report'  => 'qc_qa',
-            'task_inspection_customer' => 'qc_qa',
         ];
 
         // Jobdesk Finish Process punya hak akses sendiri ('finishing'): QC/QA, PPIC, Admin DAN Production.
@@ -392,7 +433,9 @@ class DashboardController extends Controller
         // Snapshot progress % lama tiap job (dipakai deteksi perubahan & kalkulasi progress)
         $oldTasks = [];
         foreach ($taskDepartmentMap as $taskKey => $dept) {
-            $oldTasks[$taskKey] = (int) $project->$taskKey;
+            $oldTasks[$taskKey] = in_array($taskKey, array_merge(Project::PPIC_MULTI_ITEM_TASKS, Project::QAQC_MULTI_ITEM_TASKS), true)
+                ? $project->taskProgressValue($taskKey)
+                : (int) $project->$taskKey;
         }
 
         // Hak akses per departemen (siapa yang boleh mengubah progress % job-nya)
@@ -404,6 +447,40 @@ class DashboardController extends Controller
             'qc_qa'       => in_array($role, ['admin', 'ppic', 'qc_qa']),
             'finishing'   => in_array($role, ['admin', 'ppic', 'qc_qa', 'production']),
         ];
+        $globalTaskGridOrderUpdates = [];
+        $taskGridGroups = [
+            'engineering' => ['right' => 'engineering', 'keys' => array_keys(Project::$engineeringTasks)],
+            'procurement' => ['right' => 'procurement', 'keys' => array_keys(Project::$procurementTasks)],
+            'ppic' => ['right' => 'ppic', 'keys' => array_keys(Project::$ppicTasks)],
+            'preparation' => ['right' => 'production', 'keys' => array_keys(Project::$productionStages['preparation']['tasks'])],
+            'main_production' => ['right' => 'production', 'keys' => array_keys(Project::$productionStages['main_production']['tasks'])],
+            'finishing' => ['right' => 'finishing', 'keys' => array_keys(Project::$qcTasks)],
+            'qaqc' => ['right' => 'qc_qa', 'keys' => array_keys(Project::$qaqcTasks)],
+        ];
+        if (!empty($canEdit['qc_qa'])) {
+            $customRows = $customList ?? $project->customTaskList();
+            $taskGridGroups['qaqc']['keys'] = array_merge(
+                $taskGridGroups['qaqc']['keys'],
+                array_map(fn ($row) => 'task_custom_' . $row['id'], $customRows)
+            );
+        }
+        foreach ($taskGridGroups as $division => $group) {
+            if (empty($canEdit[$group['right']]) || !array_key_exists($division, (array) ($validated['task_grid_order'] ?? []))) {
+                continue;
+            }
+
+            $orderedKeys = [];
+            foreach ((array) $validated['task_grid_order'][$division] as $taskKey) {
+                $taskKey = (string) ($customIdMap[$taskKey] ?? $taskKey);
+                if (in_array($taskKey, $group['keys'], true) && !in_array($taskKey, $orderedKeys, true)) {
+                    $orderedKeys[] = $taskKey;
+                }
+            }
+            $globalTaskGridOrderUpdates[$division] = array_merge(
+                $orderedKeys,
+                array_values(array_diff($group['keys'], $orderedKeys))
+            );
+        }
 
         // Problem per divisi (diinput di halaman update progress; otomatis masuk ke Remarks Report).
         // Divisi mana yang boleh diisi mengikuti hak akses edit divisi itu.
@@ -494,18 +571,120 @@ class DashboardController extends Controller
         foreach ($taskDepartmentMap as $taskKey => $dept) {
             // Raw Material (task_main_material) otomatis dari barang datang -- lihat Project::syncMainMaterialProgress
             if ($taskKey !== 'task_main_material' && !empty($canEdit[$dept]) && $request->filled("progress_{$taskKey}")) {
-                $tasks[$taskKey] = max(0, min(100, (int) $request->input("progress_{$taskKey}")));
+                $progress = in_array($taskKey, array_merge(Project::PPIC_MULTI_ITEM_TASKS, Project::QAQC_MULTI_ITEM_TASKS), true)
+                    ? (float) $request->input("progress_{$taskKey}")
+                    : (int) $request->input("progress_{$taskKey}");
+                $tasks[$taskKey] = max(0, min(100, $progress));
             } else {
                 $tasks[$taskKey] = $oldTasks[$taskKey];
+            }
+        }
+
+        $qaqcItemsData = (array) ($project->qaqc_task_items ?? []);
+        $qaqcLegacyDates = [];
+        if (!empty($canEdit['qc_qa'])) {
+            foreach (Project::QAQC_MULTI_ITEM_TASKS as $taskKey) {
+                $submitted = $validated['qaqc_items'][$taskKey] ?? null;
+                if (!is_array($submitted)) {
+                    continue;
+                }
+
+                $mode = (string) $submitted['mode'];
+                $activeAudiences = Project::qaqcAudiencesForMode($mode);
+                $submittedItems = (array) ($submitted['items'] ?? []);
+                $items = $project->qaqcTaskItemData($taskKey)['items'];
+
+                foreach ($activeAudiences as $audience) {
+                    $item = (array) ($submittedItems[$audience] ?? []);
+                    if (!array_key_exists('progress', $item)) {
+                        throw \Illuminate\Validation\ValidationException::withMessages([
+                            "qaqc_items.{$taskKey}.items.{$audience}.progress" => 'Isi progress untuk setiap jenis pengujian yang aktif.',
+                        ]);
+                    }
+                    $items[$audience] = [
+                        'progress' => (int) $item['progress'],
+                        'start_date' => $item['start_date'] ?? null,
+                        'due_date' => $item['due_date'] ?? null,
+                        'last_update' => $item['last_update'] ?? null,
+                    ];
+                }
+
+                $activeItems = array_intersect_key($items, array_flip($activeAudiences));
+                $tasks[$taskKey] = round(array_sum(array_column($activeItems, 'progress')) / count($activeItems), 2);
+                $qaqcItemsData[$taskKey] = ['mode' => $mode, 'items' => $items];
+
+                $legacyItem = $activeItems[$activeAudiences[0]];
+                $qaqcLegacyDates["start_date_{$taskKey}"] = $legacyItem['start_date'];
+                $qaqcLegacyDates["due_date_{$taskKey}"] = $legacyItem['due_date'];
+                $qaqcLegacyDates["last_update_{$taskKey}"] = $legacyItem['last_update'];
+            }
+        }
+
+        $ppicItemsData = (array) ($project->ppic_task_items ?? []);
+        $ppicLegacyDates = [];
+        if (!empty($canEdit['ppic'])) {
+            foreach (Project::PPIC_MULTI_ITEM_TASKS as $taskKey) {
+                $submitted = $validated['ppic_items'][$taskKey] ?? null;
+                if (!is_array($submitted)) {
+                    continue;
+                }
+
+                $count = (int) $submitted['count'];
+                $submittedItems = (array) ($submitted['items'] ?? []);
+                $items = $project->ppicTaskItemData($taskKey)['items'];
+                foreach (array_keys($submittedItems) as $index) {
+                    if (!ctype_digit((string) $index) || (int) $index >= $count) {
+                        throw \Illuminate\Validation\ValidationException::withMessages([
+                            "ppic_items.{$taskKey}.items" => 'Item yang dikirim harus sesuai dengan jumlah item aktif.',
+                        ]);
+                    }
+                }
+                for ($index = 0; $index < $count; $index++) {
+                    if (!array_key_exists($index, $submittedItems)) {
+                        throw \Illuminate\Validation\ValidationException::withMessages([
+                            "ppic_items.{$taskKey}.items" => 'Isi progress untuk setiap item yang diperlukan.',
+                        ]);
+                    }
+                }
+
+                foreach ($submittedItems as $index => $item) {
+                    $index = (int) $index;
+                    $items[$index] = [
+                        'progress' => (int) $item['progress'],
+                        'start_date' => $item['start_date'] ?? null,
+                        'due_date' => $item['due_date'] ?? null,
+                        'last_update' => $item['last_update'] ?? null,
+                    ];
+                }
+                while (count($items) < $count) {
+                    $items[] = ['progress' => 0, 'start_date' => null, 'due_date' => null, 'last_update' => null];
+                }
+
+                $activeItems = array_slice($items, 0, $count);
+                $tasks[$taskKey] = round(array_sum(array_column($activeItems, 'progress')) / $count, 2);
+                $ppicItemsData[$taskKey] = ['count' => $count, 'items' => array_values($items)];
+
+                $firstItem = $activeItems[0];
+                $ppicLegacyDates["start_date_{$taskKey}"] = $firstItem['start_date'];
+                $ppicLegacyDates["due_date_{$taskKey}"] = $firstItem['due_date'];
+                $ppicLegacyDates["last_update_{$taskKey}"] = $firstItem['last_update'];
             }
         }
 
         // 'progress_task_xxx' hanyalah nama field di form -- sudah dipetakan ke kolom 'task_xxx' lewat $tasks di atas,
         // jadi TIDAK boleh ikut ke UPDATE (kalau ikut, MySQL error "Unknown column 'progress_task_xxx'").
         $dataToUpdate = array_filter($validated, function($key) {
-            return !in_array($key, ['daily_note', 'report_date', 'pic_name'])
+            return !in_array($key, ['daily_note', 'report_date', 'pic_name', 'ppic_items', 'qaqc_items', 'task_grid_order'])
                 && strpos($key, 'progress_task_') !== 0;
         }, ARRAY_FILTER_USE_KEY);
+        $ppicItemsExtra = $ppicLegacyDates;
+        if ($ppicItemsData !== (array) ($project->ppic_task_items ?? [])) {
+            $ppicItemsExtra['ppic_task_items'] = $ppicItemsData;
+        }
+        $qaqcItemsExtra = $qaqcLegacyDates;
+        if ($qaqcItemsData !== (array) ($project->qaqc_task_items ?? [])) {
+            $qaqcItemsExtra['qaqc_task_items'] = $qaqcItemsData;
+        }
 
         // Jobdesk Engineering yang dipakai di proyek ini (dropdown "Jobdesk"). Hanya Engineering / PPIC / Admin.
         // Yang disimpan adalah daftar jobdesk yang DIMATIKAN; kosong (null) = semua aktif.
@@ -552,9 +731,30 @@ class DashboardController extends Controller
             $disabledExtra['tasks_disabled'] = count($disabledAll) > 0 ? $disabledAll : null;
         }
 
-        $customExtra = $customList === null ? [] : ['custom_tasks' => count($customList) ? $customList : null];
+        $globalQaqcTasksToCreate = [];
+        $storedCustomTasks = null;
+        if ($customList !== null) {
+            $storedCustomTasks = [];
+            foreach ($customList as $row) {
+                if (!empty($row['_global_new'])) {
+                    $globalQaqcTasksToCreate[] = [
+                        'id' => $row['id'],
+                        'name' => $row['name'],
+                        'description' => $row['desc'],
+                        'created_by' => $user->id,
+                    ];
+                }
 
-        $payload = array_merge($dataToUpdate, $tasks, $engineeringExtra, $disabledExtra, $customExtra);
+                $storedCustomTasks[] = array_intersect_key($row, array_flip([
+                    'id', 'name', 'desc', 'progress', 'start_date', 'due_date', 'last_update',
+                ]));
+            }
+        }
+        $customExtra = $customList === null
+            ? []
+            : ['custom_tasks' => count($storedCustomTasks) ? $storedCustomTasks : null];
+
+        $payload = array_merge($dataToUpdate, $tasks, $ppicItemsExtra, $qaqcItemsExtra, $engineeringExtra, $disabledExtra, $customExtra);
 
         // Penutupan proyek: Tanggal Aktual Selesai hanya boleh diisi bila SEMUA jobdesk aktif sudah 100%.
         // Kalau belum, seluruh perubahan ditolak dan halaman menampilkan popup daftar jobdesk yang belum selesai.
@@ -572,8 +772,25 @@ class DashboardController extends Controller
         // SNAPSHOT DATA LAMA
         $oldValues = $project->only(array_keys($payload));
 
-        // Eksekusi Update
-        $project->update($payload);
+        // Simpan katalog global dan progress project dalam satu transaksi agar jobdesk baru tidak terdaftar setengah jalan.
+        \Illuminate\Support\Facades\DB::transaction(function () use ($globalQaqcTasksToCreate, $globalTaskGridOrderUpdates, $project, $payload) {
+            foreach ($globalQaqcTasksToCreate as $task) {
+                QaqcTaskCatalog::create($task);
+            }
+            foreach ($globalTaskGridOrderUpdates as $division => $taskKeys) {
+                \App\Models\TaskGridOrder::query()->updateOrCreate(
+                    ['division' => $division],
+                    ['task_keys' => $taskKeys]
+                );
+            }
+            $project->update($payload);
+        });
+        if ($globalTaskGridOrderUpdates) {
+            \App\Models\TaskGridOrder::clearCache();
+        }
+        if ($globalQaqcTasksToCreate) {
+            Project::clearGlobalQaqcTaskCache();
+        }
 
         foreach ($customRemoved as $removedKey) {
             \App\Models\TaskCompletion::where('project_id', $project->id)->where('task_key', $removedKey)->delete();
@@ -636,7 +853,7 @@ class DashboardController extends Controller
             $oldValue = $oldTasks[$taskKey] ?? 0;
 
             // Baru saja mencapai 100%: catat tanggal selesainya
-            if ($newValue === 100 && $oldValue !== 100) {
+            if ((float) $newValue === 100.0 && (float) $oldValue !== 100.0) {
                 \App\Models\TaskCompletion::updateOrCreate(
                     ['project_id' => $project->id, 'task_key' => $taskKey],
                     [
@@ -648,7 +865,7 @@ class DashboardController extends Controller
             }
 
             // Turun lagi dari 100% (mundur ke sedang dikerjakan / dibatalkan total): hapus catatan selesainya
-            if ($oldValue === 100 && $newValue !== 100) {
+            if ((float) $oldValue === 100.0 && (float) $newValue !== 100.0) {
                 \App\Models\TaskCompletion::where('project_id', $project->id)
                     ->where('task_key', $taskKey)
                     ->delete();
@@ -840,10 +1057,21 @@ class DashboardController extends Controller
         foreach ((array) $request->input('custom_tasks', []) as $postedId => $row) {
             $postedId = (string) $postedId;
             $row = (array) $row;
+            $isGlobal = !empty($existing[$postedId]['global']);
             if (!empty($row['delete'])) {
+                if (!$isGlobal) {
+                    continue;
+                }
+
+                $list[] = $existing[$postedId];
+                $key = 'task_custom_' . $postedId;
+                $old[$key] = (int) ($existing[$postedId]['progress'] ?? 0);
+                $new[$key] = $old[$key];
                 continue;
             }
-            $name = mb_substr(trim((string) ($row['name'] ?? '')), 0, 120);
+            $name = $isGlobal
+                ? (string) $existing[$postedId]['name']
+                : mb_substr(trim((string) ($row['name'] ?? '')), 0, 120);
             if ($name === '') {
                 continue;
             }
@@ -853,6 +1081,7 @@ class DashboardController extends Controller
             } elseif (preg_match('/^new_\d+$/', $postedId)) {
                 $id = substr(bin2hex(random_bytes(5)), 0, 8);
                 $idMap[$postedId] = 'task_custom_' . $id;
+                $idMap['task_custom_' . $postedId] = 'task_custom_' . $id;
             } else {
                 continue;
             }
@@ -865,18 +1094,35 @@ class DashboardController extends Controller
             $list[] = [
                 'id'          => $id,
                 'name'        => $name,
-                'desc'        => mb_substr(trim((string) ($row['desc'] ?? '')), 0, 300),
+                'desc'        => $isGlobal
+                    ? (string) ($existing[$postedId]['desc'] ?? '')
+                    : mb_substr(trim((string) ($row['desc'] ?? '')), 0, 300),
                 'progress'    => $progress,
                 'start_date'  => $validDate($row['start'] ?? ''),
                 'due_date'    => $validDate($row['due'] ?? ''),
                 'last_update' => $validDate($row['update'] ?? ''),
+                'global'      => $isGlobal,
+                '_global_new' => !isset($existing[$postedId]),
             ];
         }
 
-        // Jobdesk custom yang dihapus: riwayatnya dibersihkan setelah proyek berhasil disimpan
+        $listedIds = array_column($list, 'id');
+        foreach ($existing as $id => $row) {
+            if (empty($row['global']) || in_array($id, $listedIds, true)) {
+                continue;
+            }
+
+            $list[] = $row;
+            $key = 'task_custom_' . $id;
+            $old[$key] = (int) ($row['progress'] ?? 0);
+            $new[$key] = $old[$key];
+        }
+
+        // Jobdesk custom lokal yang dihapus: riwayatnya dibersihkan setelah proyek berhasil disimpan.
+        // Jobdesk global tidak boleh dihapus dari satu proyek; nonaktifkan melalui dropdown Jobdesk.
         $removed = [];
-        foreach (array_keys($existing) as $id) {
-            if (!in_array($id, array_column($list, 'id'), true)) {
+        foreach ($existing as $id => $row) {
+            if (empty($row['global']) && !in_array($id, array_column($list, 'id'), true)) {
                 $removed[] = 'task_custom_' . $id;
             }
         }

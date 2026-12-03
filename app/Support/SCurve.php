@@ -245,7 +245,7 @@ class SCurve
             foreach ($weights as $taskKey => $weight) {
                 if ($dateStr === $todayStr) {
                     // Titik hari ini = nilai saat ini (sama dengan Actual Progress proyek)
-                    $value = min(100, max(0, (int) $project->$taskKey));
+                    $value = min(100, max(0, $project->taskProgressValue($taskKey)));
                 } else {
                     $value = 0;
                     foreach ($byTask[$taskKey] ?? [] as [$logDate, $logValue]) {

@@ -376,16 +376,15 @@
                             ],
                             'qaqc' => [
                                 'Material Incoming Check'  => 'task_material_inspection',
-                                'Material Dimension Check' => 'task_qa_load_test',
+                                'Dimension Inspection' => 'task_qa_load_test',
                                 'Load Test'           => 'task_qa_another_test',
                                 'Leak Test'           => 'task_qa_leak_test',
                                 'MDR'                 => 'task_mdr',
                                 'NDT'                 => 'task_ndt',
-                                'Welding Check'       => 'task_welding_report',
-                                'Painting Check'      => 'task_painting_report',
-                                'Galvanized Report'   => 'task_galvanized_report',
+                                'Welding Inspection'   => 'task_welding_report',
+                                'Painting Inspection'  => 'task_painting_report',
+                                'Galvanized Inspection' => 'task_galvanized_report',
                                 'Inspection Test Plan' => 'task_inspection_plan',
-                                'Inspections by Customer' => 'task_inspection_customer',
                             ],
                             default => [],
                         };
@@ -422,7 +421,7 @@
                                 <div class="row row-cols-2 g-1 mb-2">
                                     @foreach($deptTaskList as $taskLabel => $taskKey)
                                     @php
-                                        $isDone = (bool) ($project->{$taskKey} ?? false);
+                                        $isDone = $project->taskProgressValue($taskKey) >= 100;
                                         $progressItem = $inProgressItemsForProject->get($taskKey);
                                         $isInProgress = !$isDone && $progressItem;
                                         $iconClass = $isDone ? 'bi-check-circle-fill' : ($isInProgress ? 'bi-clock-history' : 'bi-circle');

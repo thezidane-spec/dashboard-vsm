@@ -12,12 +12,40 @@ class Project extends Model
 
     protected $guarded = [];
 
+    public const PPIC_MULTI_ITEM_TASKS = [
+        'task_pr',
+        'task_vendor',
+        'task_progress_report',
+        'task_surat_jalan',
+    ];
+    public const PPIC_MULTI_ITEM_LIMIT = 50;
+    public const QAQC_MULTI_ITEM_TASKS = [
+        'task_material_inspection',
+        'task_qa_load_test',
+        'task_qa_another_test',
+        'task_qa_leak_test',
+        'task_mdr',
+        'task_ndt',
+        'task_welding_report',
+        'task_painting_report',
+        'task_galvanized_report',
+    ];
+    public const QAQC_ITEM_MODES = [
+        'internal' => 'Internal',
+        'customer' => 'By Customer',
+        'both' => 'Internal dan Customer',
+    ];
+
+    private static ?array $globalQaqcTaskCache = null;
+
     // Auto-cast atribut tanggal ke instance Carbon
     protected $casts = [
         'due_date'             => 'date',
         'due_date_revision'    => 'date',
         'engineering_tasks_disabled' => 'array',
         'tasks_disabled'       => 'array',
+        'ppic_task_items'      => 'array',
+        'qaqc_task_items'      => 'array',
         'remarks_problems'     => 'array',
         'remarks_tasks'        => 'array',
         'remarks_pics'         => 'array',
@@ -422,6 +450,12 @@ class Project extends Model
     {
         if ($taskKey === 'task_inspection_plan' && $this->inspectionPlanIsNa()) {
             return ['status' => 'na', 'short' => 'N/A', 'label' => 'N/A (tidak perlu dikerjakan)', 'days' => null, 'class' => 'secondary'];
+        }
+        if (in_array($taskKey, self::PPIC_MULTI_ITEM_TASKS, true)) {
+            return $this->getPpicMultiItemDeadlineInfo($taskKey);
+        }
+        if (in_array($taskKey, self::QAQC_MULTI_ITEM_TASKS, true)) {
+            return $this->getQaqcMultiItemDeadlineInfo($taskKey);
         }
 
         $dueAttr = "due_date_{$taskKey}";
@@ -929,17 +963,39 @@ class Project extends Model
         return $division === 'qaqc' ? self::QAQC_TOTAL : (float) array_sum($this->divisionBase($division));
     }
 
-    /** Daftar jobdesk custom QA/QC proyek ini: [['id','name','desc','progress','start_date','due_date','last_update'], ...] */
+    /** Daftar jobdesk custom QA/QC proyek ini dan jobdesk global yang tersedia untuk semua proyek. */
     public function customTaskList(): array
     {
         $rows = [];
         foreach ((array) ($this->custom_tasks ?? []) as $row) {
             $row = (array) $row;
             if (!empty($row['id']) && trim((string) ($row['name'] ?? '')) !== '') {
-                $rows[] = $row;
+                $rows[(string) $row['id']] = $row + [
+                    'progress' => 0,
+                    'start_date' => null,
+                    'due_date' => null,
+                    'last_update' => null,
+                    'global' => false,
+                ];
             }
         }
-        return $rows;
+
+        foreach (self::globalQaqcTasks() as $globalTask) {
+            $id = $globalTask['id'];
+            $projectState = $rows[$id] ?? [];
+            $rows[$id] = [
+                'id' => $id,
+                'name' => $globalTask['name'],
+                'desc' => $globalTask['desc'],
+                'progress' => (int) ($projectState['progress'] ?? 0),
+                'start_date' => $projectState['start_date'] ?? null,
+                'due_date' => $projectState['due_date'] ?? null,
+                'last_update' => $projectState['last_update'] ?? null,
+                'global' => true,
+            ];
+        }
+
+        return array_values($rows);
     }
 
     /** Info nama + deskripsi jobdesk custom, format sama dengan $qaqcTaskInfo (key = task_custom_<id>). */
@@ -947,15 +1003,64 @@ class Project extends Model
     {
         $info = [];
         foreach ($this->customTaskList() as $row) {
-            $info['task_custom_' . $row['id']] = ['name' => (string) $row['name'], 'desc' => (string) ($row['desc'] ?? ''), 'custom' => true];
+            $info['task_custom_' . $row['id']] = [
+                'name' => (string) $row['name'],
+                'desc' => (string) ($row['desc'] ?? ''),
+                'custom' => true,
+                'global' => !empty($row['global']),
+            ];
         }
         return $info;
+    }
+
+    public static function globalQaqcTasks(): array
+    {
+        if (self::$globalQaqcTaskCache === null) {
+            self::$globalQaqcTaskCache = QaqcTaskCatalog::query()
+                ->orderBy('created_at')
+                ->get(['id', 'name', 'description'])
+                ->map(fn ($task) => [
+                    'id' => (string) $task->id,
+                    'name' => (string) $task->name,
+                    'desc' => (string) $task->description,
+                ])
+                ->all();
+        }
+
+        return self::$globalQaqcTaskCache;
+    }
+
+    public static function clearGlobalQaqcTaskCache(): void
+    {
+        self::$globalQaqcTaskCache = null;
     }
 
     /** Info jobdesk QA/QC lengkap: bawaan + custom. */
     public function qaqcInfoWithCustom(): array
     {
-        return self::$qaqcTaskInfo + $this->customTaskInfo();
+        $info = self::$qaqcTaskInfo + $this->customTaskInfo();
+        return $this->orderedTaskInfo('qaqc', $info);
+    }
+
+    public function orderedTaskInfo(string $division, array $info): array
+    {
+        return self::orderTaskInfoByKeys($info, TaskGridOrder::forDivision($division));
+    }
+
+    public static function orderTaskInfoByKeys(array $info, array $storedOrder): array
+    {
+        $order = array_values(array_unique(array_filter(
+            $storedOrder,
+            fn ($key) => is_string($key) && array_key_exists($key, $info)
+        )));
+        $order = array_merge($order, array_values(array_diff(array_keys($info), $order)));
+        $orderedInfo = [];
+
+        foreach ($order as $key) {
+            $orderedInfo[$key] = $info[$key];
+        }
+
+        return $orderedInfo;
     }
 
     public function inspectionPlanStatus(): string
@@ -1033,7 +1138,7 @@ class Project extends Model
     {
         $achieved = 0;
         foreach ($this->activeTasks($division) as $taskKey => $weight) {
-            $achieved += $weight * (min(100, max(0, (int) $this->$taskKey)) / 100);
+            $achieved += $weight * (min(100, max(0, $this->taskProgressValue($taskKey))) / 100);
         }
 
         return $achieved;
@@ -1102,6 +1207,272 @@ class Project extends Model
         'task_berita_acara'       => ['name' => 'Berita Acara',           'desc' => 'Berita acara serah terima/pemeriksaan.'],
         'task_bapp'               => ['name' => 'BAPP',                   'desc' => 'Berita Acara Pemeriksaan Pekerjaan.'],
     ];
+
+    /**
+     * Item PR/Surat Jalan dengan fallback ke kolom lama agar data proyek existing tetap menjadi item pertama.
+     *
+     * @return array{count:int,items:array<int,array{progress:float,start_date:?string,due_date:?string,last_update:?string}>}
+     */
+    public function ppicTaskItemData(string $taskKey): array
+    {
+        if (!in_array($taskKey, self::PPIC_MULTI_ITEM_TASKS, true)) {
+            throw new \InvalidArgumentException("Task {$taskKey} tidak mendukung item PPIC.");
+        }
+
+        $stored = (array) (($this->ppic_task_items ?? [])[$taskKey] ?? []);
+        $legacyDate = function (string $prefix) use ($taskKey): ?string {
+            $value = $this->{$prefix . $taskKey};
+
+            return $value ? Carbon::parse($value)->format('Y-m-d') : null;
+        };
+        $legacyItem = [
+            'progress'    => (float) ($this->attributes[$taskKey] ?? 0),
+            'start_date'  => $legacyDate('start_date_'),
+            'due_date'    => $legacyDate('due_date_'),
+            'last_update' => $legacyDate('last_update_'),
+        ];
+
+        $items = array_values(array_map(
+            fn ($item) => array_merge($legacyItem, (array) $item),
+            (array) ($stored['items'] ?? [])
+        ));
+        if (!$items) {
+            $items = [$legacyItem];
+        }
+
+        $count = max(1, min(self::PPIC_MULTI_ITEM_LIMIT, (int) ($stored['count'] ?? 1)));
+        while (count($items) < $count) {
+            $items[] = ['progress' => 0, 'start_date' => null, 'due_date' => null, 'last_update' => null];
+        }
+
+        return ['count' => $count, 'items' => $items];
+    }
+
+    public function taskProgressValue(string $taskKey): float
+    {
+        if (in_array($taskKey, self::QAQC_MULTI_ITEM_TASKS, true)) {
+            $data = $this->qaqcTaskItemData($taskKey);
+            $activeItems = array_intersect_key($data['items'], array_flip(self::qaqcAudiencesForMode($data['mode'])));
+            $total = array_sum(array_map(
+                fn ($item) => min(100, max(0, (float) ($item['progress'] ?? 0))),
+                $activeItems
+            ));
+
+            return $total / count($activeItems);
+        }
+        if (!in_array($taskKey, self::PPIC_MULTI_ITEM_TASKS, true)) {
+            return (float) $this->$taskKey;
+        }
+
+        $data = $this->ppicTaskItemData($taskKey);
+        $activeItems = array_slice($data['items'], 0, $data['count']);
+        $total = array_sum(array_map(
+            fn ($item) => min(100, max(0, (float) ($item['progress'] ?? 0))),
+            $activeItems
+        ));
+
+        return $total / $data['count'];
+    }
+
+    /**
+     * QA/QC inspection data with legacy scalar/date fields treated as the initial Internal entry.
+     *
+     * @return array{mode:string,items:array{internal:array{progress:float,start_date:?string,due_date:?string,last_update:?string},customer:array{progress:float,start_date:?string,due_date:?string,last_update:?string}}}
+     */
+    public function qaqcTaskItemData(string $taskKey): array
+    {
+        if (!in_array($taskKey, self::QAQC_MULTI_ITEM_TASKS, true)) {
+            throw new \InvalidArgumentException("Task {$taskKey} tidak mendukung item QA/QC.");
+        }
+
+        $stored = (array) (($this->qaqc_task_items ?? [])[$taskKey] ?? []);
+        $legacyDate = function (string $prefix) use ($taskKey): ?string {
+            $value = $this->{$prefix . $taskKey};
+
+            return $value ? Carbon::parse($value)->format('Y-m-d') : null;
+        };
+        $legacyItem = [
+            'progress' => (float) ($this->attributes[$taskKey] ?? 0),
+            'start_date' => $legacyDate('start_date_'),
+            'due_date' => $legacyDate('due_date_'),
+            'last_update' => $legacyDate('last_update_'),
+        ];
+        $emptyItem = ['progress' => 0.0, 'start_date' => null, 'due_date' => null, 'last_update' => null];
+        $storedItems = (array) ($stored['items'] ?? []);
+        $mode = (string) ($stored['mode'] ?? 'internal');
+        if (!array_key_exists($mode, self::QAQC_ITEM_MODES)) {
+            $mode = 'internal';
+        }
+
+        return [
+            'mode' => $mode,
+            'items' => [
+                'internal' => array_merge($legacyItem, (array) ($storedItems['internal'] ?? [])),
+                'customer' => array_merge($emptyItem, (array) ($storedItems['customer'] ?? [])),
+            ],
+        ];
+    }
+
+    public static function qaqcAudiencesForMode(string $mode): array
+    {
+        return match ($mode) {
+            'internal' => ['internal'],
+            'customer' => ['customer'],
+            'both' => ['internal', 'customer'],
+            default => throw new \InvalidArgumentException("Mode QA/QC {$mode} tidak valid."),
+        };
+    }
+
+    private function getQaqcMultiItemDeadlineInfo(string $taskKey): array
+    {
+        $data = $this->qaqcTaskItemData($taskKey);
+        $divisionDue = $this->due_date_qaqc ? Carbon::parse($this->due_date_qaqc)->startOfDay() : null;
+        $completion = $this->taskCompletions->firstWhere('task_key', $taskKey);
+        $lateOpen = [];
+        $doneLate = [];
+        $upcoming = [];
+        $allDone = true;
+        $hasInheritedDue = false;
+
+        foreach (self::qaqcAudiencesForMode($data['mode']) as $audience) {
+            $item = $data['items'][$audience];
+            $progress = min(100, max(0, (float) ($item['progress'] ?? 0)));
+            $dueValue = $item['due_date'] ?? null;
+            $due = $dueValue ? Carbon::parse($dueValue)->startOfDay() : $divisionDue;
+            $hasInheritedDue = $hasInheritedDue || (!$dueValue && $due !== null);
+            $audienceLabel = $audience === 'internal' ? 'Internal' : 'By Customer';
+
+            if ($progress < 100) {
+                $allDone = false;
+                if (!$due) {
+                    continue;
+                }
+
+                $days = (int) Carbon::today()->diffInDays($due, false);
+                if ($days < 0) {
+                    $lateOpen[] = ['label' => $audienceLabel, 'days' => abs($days)];
+                } else {
+                    $upcoming[] = ['label' => $audienceLabel, 'days' => $days];
+                }
+                continue;
+            }
+
+            if (!$due) {
+                continue;
+            }
+            $completedValue = $item['last_update'] ?? ($completion && $completion->completed_at ? $completion->completed_at : null);
+            if ($completedValue && Carbon::parse($completedValue)->startOfDay()->gt($due)) {
+                $doneLate[] = ['label' => $audienceLabel, 'days' => (int) $due->diffInDays(Carbon::parse($completedValue)->startOfDay())];
+            }
+        }
+
+        if ($lateOpen) {
+            $days = max(array_column($lateOpen, 'days'));
+            $label = count($lateOpen) === 1
+                ? $lateOpen[0]['label'] . " terlambat {$days} hari"
+                : count($lateOpen) . " pemeriksaan QA/QC terlambat {$days} hari";
+
+            return ['status' => 'late', 'short' => $label, 'label' => $label, 'days' => -$days, 'class' => 'danger', 'inherited' => $hasInheritedDue];
+        }
+        if ($allDone && $doneLate) {
+            $days = max(array_column($doneLate, 'days'));
+            $label = count($doneLate) === 1
+                ? $doneLate[0]['label'] . " selesai terlambat {$days} hari"
+                : count($doneLate) . " pemeriksaan QA/QC selesai terlambat {$days} hari";
+
+            return ['status' => 'done_late', 'short' => $label, 'label' => $label, 'days' => -$days, 'class' => 'danger', 'inherited' => $hasInheritedDue];
+        }
+        if ($allDone) {
+            return ['status' => 'done', 'short' => 'Selesai', 'label' => 'Semua pemeriksaan selesai tepat waktu', 'days' => null, 'class' => 'success', 'inherited' => $hasInheritedDue];
+        }
+        if (!$upcoming) {
+            return ['status' => 'no_due_date', 'short' => 'Belum Ada Tenggat', 'label' => 'Belum ada tenggat', 'days' => null, 'class' => 'secondary', 'inherited' => $hasInheritedDue];
+        }
+
+        usort($upcoming, fn ($a, $b) => $a['days'] <=> $b['days']);
+        $nearest = $upcoming[0];
+        if ($nearest['days'] === 0) {
+            $label = $nearest['label'] . ' jatuh tempo hari ini';
+            return ['status' => 'due_today', 'short' => $label, 'label' => $label, 'days' => 0, 'class' => 'warning', 'inherited' => $hasInheritedDue];
+        }
+
+        $label = $nearest['label'] . ' · ' . $nearest['days'] . ' hari lagi';
+        return ['status' => 'upcoming', 'short' => $label, 'label' => $nearest['days'] . ' hari tersisa', 'days' => $nearest['days'], 'class' => $nearest['days'] <= 3 ? 'warning' : 'success', 'inherited' => $hasInheritedDue];
+    }
+
+    private function getPpicMultiItemDeadlineInfo(string $taskKey): array
+    {
+        $data = $this->ppicTaskItemData($taskKey);
+        $divisionDue = $this->due_date_ppic ? Carbon::parse($this->due_date_ppic)->startOfDay() : null;
+        $completion = $this->taskCompletions->firstWhere('task_key', $taskKey);
+        $lateOpen = [];
+        $doneLate = [];
+        $upcoming = [];
+        $allDone = true;
+        $noDueCount = 0;
+        $hasInheritedDue = false;
+
+        foreach (array_slice($data['items'], 0, $data['count']) as $index => $item) {
+            $progress = min(100, max(0, (float) ($item['progress'] ?? 0)));
+            $dueValue = $item['due_date'] ?? null;
+            $due = $dueValue ? Carbon::parse($dueValue)->startOfDay() : $divisionDue;
+            $hasInheritedDue = $hasInheritedDue || (!$dueValue && $due !== null);
+
+            if ($progress < 100) {
+                $allDone = false;
+                if (!$due) {
+                    $noDueCount++;
+                    continue;
+                }
+
+                $days = (int) Carbon::today()->diffInDays($due, false);
+                if ($days < 0) {
+                    $lateOpen[] = ['index' => $index, 'days' => abs($days)];
+                } else {
+                    $upcoming[] = ['index' => $index, 'days' => $days];
+                }
+                continue;
+            }
+
+            if (!$due) {
+                continue;
+            }
+            $completedValue = $item['last_update'] ?? ($completion && $completion->completed_at ? $completion->completed_at : null);
+            if ($completedValue && Carbon::parse($completedValue)->startOfDay()->gt($due)) {
+                $doneLate[] = ['index' => $index, 'days' => (int) $due->diffInDays(Carbon::parse($completedValue)->startOfDay())];
+            }
+        }
+
+        $taskName = self::$ppicTaskInfo[$taskKey]['name'] ?? $taskKey;
+        if ($lateOpen) {
+            $days = max(array_column($lateOpen, 'days'));
+            $count = count($lateOpen);
+            $label = "{$count} item {$taskName} terlambat {$days} hari";
+
+            return ['status' => 'late', 'short' => $label, 'label' => $label, 'days' => -$days, 'class' => 'danger', 'inherited' => $hasInheritedDue];
+        }
+        if ($allDone && $doneLate) {
+            $days = max(array_column($doneLate, 'days'));
+            $count = count($doneLate);
+            $label = "{$count} item {$taskName} selesai terlambat {$days} hari";
+
+            return ['status' => 'done_late', 'short' => $label, 'label' => $label, 'days' => -$days, 'class' => 'danger', 'inherited' => $hasInheritedDue];
+        }
+        if ($allDone) {
+            return ['status' => 'done', 'short' => 'Selesai', 'label' => 'Semua item selesai tepat waktu', 'days' => null, 'class' => 'success', 'inherited' => $hasInheritedDue];
+        }
+        if (!$upcoming) {
+            return ['status' => 'no_due_date', 'short' => 'Belum Ada Tenggat', 'label' => 'Belum ada tenggat', 'days' => null, 'class' => 'secondary', 'inherited' => $hasInheritedDue];
+        }
+
+        usort($upcoming, fn ($a, $b) => $a['days'] <=> $b['days']);
+        $days = $upcoming[0]['days'];
+        if ($days === 0) {
+            return ['status' => 'due_today', 'short' => 'Jatuh tempo hari ini', 'label' => 'Jatuh tempo hari ini', 'days' => 0, 'class' => 'warning', 'inherited' => $hasInheritedDue];
+        }
+
+        return ['status' => 'upcoming', 'short' => $days . ' hari lagi', 'label' => $days . ' hari tersisa', 'days' => $days, 'class' => $days <= 3 ? 'warning' : 'success', 'inherited' => $hasInheritedDue];
+    }
 
     /**
      * Raw Material TIDAK diisi manual: persennya otomatis = persen barang datang (sama dengan badge
@@ -1278,7 +1649,6 @@ class Project extends Model
         'task_painting_report'     => 0.6,
         'task_galvanized_report'   => 0.6,
         'task_inspection_plan'     => 0.6,
-        'task_inspection_customer' => 0.6,
     ];
 
     // Total bobot divisi QA/QC TETAP 6% berapa pun jumlah jobdesk custom yang ditambahkan; tiap jobdesk custom berbobot dasar sama.
@@ -1295,15 +1665,14 @@ class Project extends Model
 
     public static array $qaqcTaskInfo = [
         'task_material_inspection' => ['name' => 'Material Incoming Check',  'desc' => 'Pemeriksaan material masuk.'],
-        'task_qa_load_test'        => ['name' => 'Material Dimension Check', 'desc' => 'Pemeriksaan dimensi material.'],
+        'task_qa_load_test'        => ['name' => 'Dimension Inspection', 'desc' => 'Pemeriksaan dimensi material.'],
         'task_qa_another_test'     => ['name' => 'Load Test',                'desc' => 'Pengujian beban oleh QA/QC.'],
         'task_qa_leak_test'        => ['name' => 'Leak Test',                'desc' => 'Uji kebocoran oleh QA/QC.'],
         'task_mdr' => ['name' => 'MDR', 'desc' => 'Manufacturing Data Report disetujui.'],
         'task_ndt' => ['name' => 'NDT', 'desc' => 'Non-Destructive Testing disetujui.'],
-        'task_welding_report'    => ['name' => 'Welding Check',     'desc' => 'Pemeriksaan pengelasan (welding check) disetujui.'],
-        'task_painting_report'   => ['name' => 'Painting Check',    'desc' => 'Pemeriksaan pengecatan (painting check) disetujui.'],
-        'task_galvanized_report' => ['name' => 'Galvanized Report', 'desc' => 'Laporan galvanis (galvanized report) disetujui.'],
-        'task_inspection_customer' => ['name' => 'Inspections by Customer', 'desc' => 'Inspeksi oleh customer (inspections by customer) selesai.'],
+        'task_welding_report'    => ['name' => 'Welding Inspection',    'desc' => 'Pemeriksaan hasil pengelasan.'],
+        'task_painting_report'   => ['name' => 'Painting Inspection',   'desc' => 'Pemeriksaan hasil pengecatan.'],
+        'task_galvanized_report' => ['name' => 'Galvanized Inspection', 'desc' => 'Pemeriksaan hasil galvanis.'],
         'task_inspection_plan'   => ['name' => 'Inspection Test Plan', 'desc' => 'Rencana inspeksi (Inspection Test Plan). Status: Open / Waiting for Customer Approval / Close / N/A.'],
     ];
 
@@ -1547,7 +1916,7 @@ class Project extends Model
         foreach ($groups as $label => [$division, $info]) {
             $keys = $division === 'procurement' ? array_keys(self::$procurementTasks) : array_keys($this->activeTasks($division));
             foreach ($keys as $taskKey) {
-                $pct = min(100, max(0, (int) $this->$taskKey));
+                $pct = min(100, max(0, $this->taskProgressValue($taskKey)));
                 if ($pct < 100) {
                     $out[] = ['division' => $label, 'name' => $info[$taskKey]['name'] ?? $taskKey, 'progress' => $pct];
                 }
